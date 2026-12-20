@@ -230,7 +230,7 @@ section + section { border-top: 1px solid var(--hairline); }
 
 /* Comparison table */
 
-.table-scroll { overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); }
+.table-scroll { position: relative; overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); }
 table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 0.94rem; }
 th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
 tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
