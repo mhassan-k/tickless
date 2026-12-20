@@ -10,7 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mhassan-k/tickless/releases/latest"><b>Download the latest release</b></a>
+  <a href="https://github.com/mhassan-k/tickless/releases/download/v0.1.0/Tickless-0.1.0.dmg"><b>Download Tickless 0.1.0 for Mac</b></a><br>
+  <sub>1.4 MB disk image · macOS 14 or later · <a href="https://github.com/mhassan-k/tickless/releases">all releases</a></sub>
 </p>
 
 <p align="center">
@@ -118,7 +119,7 @@ macOS asks for each permission once. Without them, Tickless still records which 
 
 ## Install it
 
-1. Download the disk image from the [latest release](https://github.com/mhassan-k/tickless/releases/latest) and open it.
+1. [Download Tickless-0.1.0.dmg](https://github.com/mhassan-k/tickless/releases/download/v0.1.0/Tickless-0.1.0.dmg) and open it.
 2. Drag Tickless to Applications.
 3. The app is not notarized. Open it once, then choose Open Anyway under System Settings, Privacy & Security.
 4. Press **Allow…** in the notice so Tickless can read window titles.
