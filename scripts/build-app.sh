@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="${CONFIG:-release}"
-VERSION="0.1.0"
+VERSION="0.1.1"
 APP="${APP:-build/Tickless.app}"
 
 rm -rf "$APP"
@@ -69,7 +69,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
-  codesign --force --sign "$SIGN_IDENTITY" "$APP"
+  # A Developer ID build: hardened runtime and a timestamp, which notarization requires.
+  codesign --force --options runtime --timestamp \
+    --entitlements scripts/Tickless.entitlements --sign "$SIGN_IDENTITY" "$APP"
 else
   codesign --force --sign - --requirements '=designated => identifier "app.tickless.Tickless"' "$APP"
 fi
