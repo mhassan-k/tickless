@@ -101,6 +101,22 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                HStack(spacing: 8) {
+                    Button("Send feedback…") { model.openFeedback(.idea) }
+                        .buttonStyle(.brandPrimary)
+                    Button("Report a problem…") { model.openFeedback(.problem) }
+                        .buttonStyle(.brandSecondary)
+                    Spacer()
+                }
+            } header: {
+                Text("Feedback")
+            } footer: {
+                Text("Tickless sends nothing by itself. Feedback opens as a GitHub issue in your browser, with what you wrote and, if you choose, a few counts about how the app is set up. You read all of it before it goes.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Your data") {
                 LabeledContent("Stored at") {
                     Text(AppModel.databaseURL.path)

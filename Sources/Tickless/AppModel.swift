@@ -36,6 +36,8 @@ final class AppModel {
     var errorMessage: String?
     /// The screen shown in the main window.
     var pane: Pane = .day
+    /// Set to show the feedback window, starting on this kind of message.
+    var feedbackKind: FeedbackKind?
 
     @ObservationIgnored private var ticksSinceRefresh = 0
 

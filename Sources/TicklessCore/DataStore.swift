@@ -386,6 +386,51 @@ public final class DataStore {
         }
     }
 
+    // MARK: - Usage, for feedback
+
+    private static let screenPrefix = "opened."
+
+    /// Adds one to the count of times a screen was opened. The count stays in this file
+    /// and is only ever read into a feedback report the person sees before sending.
+    public func noteScreenOpened(_ screen: String) {
+        write {
+            try db.run("""
+                INSERT INTO settings(key, value) VALUES(?, '1')
+                ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1
+                """, [Self.screenPrefix + screen])
+        }
+    }
+
+    /// Counts that describe how Tickless is set up and used, without anything that was recorded.
+    public func usageSummary(now: Double = Date().timeIntervalSince1970) -> UsageSummary {
+        read(UsageSummary()) {
+            func count(_ sql: String, _ params: [Any?] = []) throws -> Int {
+                Int(try db.query(sql, params) { $0.int(0) }.first ?? 0)
+            }
+            var u = UsageSummary()
+            u.projects = try count("SELECT COUNT(*) FROM projects")
+            u.rules = try count("SELECT COUNT(*) FROM rules")
+            u.exclusions = try count("SELECT COUNT(*) FROM exclusions")
+            u.activities = try count("SELECT COUNT(*) FROM activities")
+            u.filedByHand = try count("SELECT COUNT(*) FROM activities WHERE manual=1")
+            u.entries = try count("SELECT COUNT(*) FROM entries")
+            u.entriesWithBilling = try count("SELECT COUNT(*) FROM entries WHERE billing <> ?",
+                                             [BillingStatus.undetermined.rawValue])
+            u.daysTrackedLast30 = try count(
+                "SELECT COUNT(DISTINCT date(start, 'unixepoch', 'localtime')) FROM activities WHERE start >= ? AND start < ?",
+                [now - 30 * 86400, now])
+            u.firstTracked = try db.query("SELECT MIN(start) FROM activities") { row -> Double? in
+                row.optInt(0) == nil ? nil : row.double(0)
+            }.first ?? nil
+            let opened = try db.query("SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?",
+                                      [Self.screenPrefix.count, Self.screenPrefix]) {
+                (String($0.text(0).dropFirst(Self.screenPrefix.count)), Int($0.text(1)) ?? 0)
+            }
+            u.screensOpened = Dictionary(opened, uniquingKeysWith: +)
+            return u
+        }
+    }
+
     // MARK: - Erase
 
     /// Deletes all recorded activity and entries. Projects, rules and settings stay.
