@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Tickless app icon">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#14171A"/>
+  <circle cx="512" cy="512" r="212" fill="none" stroke="#F4F5F2" stroke-width="53"/>
+  <path d="M512 512L512 374.200A137.800 137.800 0 0 1 631.338 580.900Z" fill="#FF6A3D"/>
+</svg>

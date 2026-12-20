@@ -23,6 +23,14 @@
   <sub>1.5 MB disk image · macOS 14 or later · <a href="https://github.com/mhassan-k/tickless/releases">all releases</a></sub>
 </p>
 
+Or install it from Terminal with one line:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mhassan-k/tickless/main/scripts/install.sh | bash
+```
+
+Tickless is not notarized by Apple yet, so macOS warns about the copy you download in a browser. The Terminal install does not get that warning, because a file fetched with `curl` is not marked the same way. You are trusting [the script](scripts/install.sh), so read it first. It downloads the latest release, checks it against the published checksum, and copies the app into Applications.
+
 <p align="center">
   <img src="docs/demo.gif" alt="A walkthrough of Tickless: the timeline and its hover card, opened blocks, activities, search, reports, time entries, rules, privacy settings, the menu bar panel and dark mode">
 </p>
