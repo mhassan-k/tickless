@@ -1,3 +1,4 @@
+import AppKit
 import Charts
 import SwiftUI
 import TicklessCore
@@ -9,6 +10,10 @@ struct ReportsView: View {
     @State private var report = Report()
     @State private var pattern = DayPattern()
     @State private var selectedDay: Date?
+    @State private var summary: StoredSummary?
+    @State private var summaryError: String?
+    @State private var summarizing = false
+    @State private var showingPrompt = false
 
     private struct LoadKey: Equatable {
         let range: DateRange
@@ -43,6 +48,7 @@ struct ReportsView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 24) {
                             tiles.id("top")
+                            if model.aiEngine != .off { summaryCard }
                             if report.days.count > 1 { chart }
                             PatternSection(pattern: pattern, series: series, dayCount: report.days.count)
                                 .id("patterns")
@@ -61,6 +67,12 @@ struct ReportsView: View {
             }
         }
         .task(id: LoadKey(range: range, revision: model.revision)) { load() }
+        .onChange(of: range) { _, _ in summaryError = nil }
+        .sheet(isPresented: $showingPrompt) {
+            let (from, to) = range.bounds
+            SummaryPromptSheet(engine: model.aiEngine, model: model.aiModel,
+                               table: model.summaryInput(from: from, to: to).text)
+        }
     }
 
     private func load() {
@@ -69,6 +81,79 @@ struct ReportsView: View {
                                          entries: model.store.entries(from: from, to: to), from: from, to: to)
         report = Report.build(segments: segments, tree: model.tree, from: from, to: to)
         pattern = DayPattern.build(segments: segments, tree: model.tree)
+        summary = model.store.summary(from: from, to: to)
+    }
+
+    // MARK: Summary
+
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                SectionLabel("Summary")
+                Spacer(minLength: 12)
+                Button("See what will be sent") { showingPrompt = true }
+                    .buttonStyle(.brandSecondary)
+                Button(summary == nil ? "Write summary" : "Write again") { writeSummary() }
+                    .buttonStyle(.brandPrimary)
+                    .disabled(summarizing)
+            }
+            if summarizing {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Writing…").foregroundStyle(Brand.muted)
+                }
+            } else if let summaryError {
+                Text(summaryError).foregroundStyle(Brand.ink).textSelection(.enabled)
+            } else if let summary {
+                Text(summary.text)
+                    .foregroundStyle(Brand.ink)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: 720, alignment: .leading)
+                HStack(spacing: 10) {
+                    Text(summaryCredit(summary)).font(.caption).foregroundStyle(Brand.muted)
+                    Button("Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(summary.text, forType: .string)
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                }
+            } else {
+                Text(model.aiEngine == .device
+                     ? "A short account of this period, written on this Mac. Nothing is sent anywhere."
+                     : "A short account of this period, written by Claude with your own key. Only the table you can preview is sent.")
+                    .foregroundStyle(Brand.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 18)
+    }
+
+    private func summaryCredit(_ summary: StoredSummary) -> String {
+        let when = Date(timeIntervalSince1970: summary.createdAt)
+        let time = Calendar.current.isDateInToday(when)
+            ? when.formatted(date: .omitted, time: .shortened)
+            : when.formatted(date: .abbreviated, time: .shortened)
+        let by = ClaudeModel(rawValue: summary.model)?.label ?? "the model on this Mac"
+        return "Written \(time) by \(by)"
+    }
+
+    private func writeSummary() {
+        let (from, to) = range.bounds
+        let asked = range
+        summarizing = true
+        summaryError = nil
+        Task {
+            let result = await model.summarize(from: from, to: to)
+            summarizing = false
+            // The period may have changed while the engine was writing.
+            guard asked == range else { return }
+            switch result {
+            case .success(let written): summary = written
+            case .failure(let failure): summaryError = failure.message
+            }
+        }
     }
 
     // MARK: Tiles
@@ -296,5 +381,56 @@ struct ReportsView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The exact text an engine is given, so nothing is sent unseen.
+private struct SummaryPromptSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let engine: SummaryEngineKind
+    let model: ClaudeModel
+    let table: String
+
+    private var destination: String {
+        engine == .device
+            ? "This stays on your Mac. The model built into macOS reads it."
+            : "This is sent to the Claude API (\(model.label)) when you press Write summary. Nothing else is sent."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("What will be sent")
+                Text(destination).foregroundStyle(Brand.ink)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    block("Instructions", SummaryPrompt.instructions)
+                    block("Your time", table)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+            }
+            .background(RoundedRectangle(cornerRadius: 8).fill(Brand.sunken))
+            HStack {
+                Text("Addresses are cut to the site name. File paths are cut to the file name.")
+                    .font(.caption)
+                    .foregroundStyle(Brand.muted)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .buttonStyle(.brandPrimary)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 640, height: 520)
+        .background(Brand.paper)
+    }
+
+    private func block(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionLabel(title)
+            Text(text).font(Brand.mono(11)).foregroundStyle(Brand.ink).textSelection(.enabled)
+        }
     }
 }

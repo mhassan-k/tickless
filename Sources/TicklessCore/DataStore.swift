@@ -11,6 +11,15 @@ public final class DataStore {
         try migrate()
     }
 
+    /// Where the app keeps its database. `TICKLESS_DB` points somewhere else, for tests and demos.
+    public static var defaultURL: URL {
+        if let override = ProcessInfo.processInfo.environment["TICKLESS_DB"], !override.isEmpty {
+            return URL(fileURLWithPath: override)
+        }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return support.appendingPathComponent("Tickless", isDirectory: true).appendingPathComponent("tickless.sqlite")
+    }
+
     /// In-memory store, for tests.
     public static func inMemory(seed: Bool = false) throws -> DataStore {
         let store = try DataStore(path: ":memory:")
@@ -276,6 +285,15 @@ public final class DataStore {
                 for id in activityIDs {
                     try db.run("UPDATE activities SET project_id=?, manual=1 WHERE id=?", [projectID, id])
                 }
+            }
+        }
+    }
+
+    /// The ids among `ids` that belong to a recorded activity.
+    public func existingActivityIDs(_ ids: [Int64]) -> [Int64] {
+        read([]) {
+            try ids.filter { id in
+                try !db.query("SELECT 1 FROM activities WHERE id=?", [id]) { $0.int(0) }.isEmpty
             }
         }
     }
