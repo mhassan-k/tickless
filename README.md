@@ -19,8 +19,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mhassan-k/tickless/releases/download/v0.1.0/Tickless-0.1.0.dmg"><b>Download Tickless 0.1.0 for Mac</b></a><br>
-  <sub>1.4 MB disk image · macOS 14 or later · <a href="https://github.com/mhassan-k/tickless/releases">all releases</a></sub>
+  <a href="https://github.com/mhassan-k/tickless/releases/latest/download/Tickless.dmg"><b>Download Tickless for Mac</b></a><br>
+  <sub>1.5 MB disk image · macOS 14 or later · <a href="https://github.com/mhassan-k/tickless/releases">all releases</a></sub>
 </p>
 
 <p align="center">
