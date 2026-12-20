@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v0.1.1 and this builds the disk image on a clean Mac and attaches it
+# Push a tag such as v0.2.0 and this builds the disk image on a clean Mac and attaches it
 # to the release for that tag.
 #
 # With these repository secrets set, the app is signed with your Developer ID and notarized
