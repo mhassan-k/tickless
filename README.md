@@ -174,3 +174,7 @@ Three rules keep it quiet:
 Cloud sync, team reports, a web or mobile companion, a local API and MCP server, calendar and task integrations, AI summaries, CSV import, and a Windows client.
 
 Ideas and pull requests are welcome.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
