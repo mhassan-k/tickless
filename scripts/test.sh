@@ -17,4 +17,5 @@ if [[ "$(xcode-select -p)" == "$CLT" ]]; then
     -Xlinker -rpath -Xlinker "$FW"
   )
 fi
-swift test "${FLAGS[@]}" "$@"
+# macOS ships bash 3.2, where expanding an empty array under `set -u` is an error.
+swift test ${FLAGS[@]+"${FLAGS[@]}"} "$@"
