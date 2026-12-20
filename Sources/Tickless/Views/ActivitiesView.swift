@@ -155,6 +155,8 @@ struct ActivitiesView: View {
             }
         }
         .task(id: LoadKey(range: range, search: search, revision: model.revision)) { load() }
+        .onChange(of: DemoStage.shared.activitiesByApp) { _, byApp in mode = byApp ? .app : .category }
+        .onChange(of: DemoStage.shared.search) { _, text in search = text }
         .sheet(item: $ruleDraft) { RuleEditor(draft: $0) }
         .confirmationDialog(
             "Delete this activity from your history?",

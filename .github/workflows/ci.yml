@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build, test and coverage
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: swift --version
+      - name: Build
+        run: swift build
+      - name: Test with coverage
+        run: ./scripts/coverage.sh
+      - name: Keep the coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: |
+            build/coverage.json
+            build/coverage.lcov
+
+  app:
+    name: App bundle
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build Tickless.app for Apple silicon and Intel
+        run: UNIVERSAL=1 ./scripts/build-app.sh
+      - name: Check the bundle
+        run: |
+          codesign --verify --deep --strict build/Tickless.app
+          lipo -archs build/Tickless.app/Contents/MacOS/Tickless
+      - name: Pack the bundle
+        run: ditto -c -k --keepParent build/Tickless.app Tickless.app.zip
+      - name: Keep the bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: Tickless.app
+          path: Tickless.app.zip
+
+  # Publishes the number behind the README's coverage badge to the "badges" branch.
+  badge:
+    name: Coverage badge
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage
+          path: coverage
+      - name: Push coverage.json to the badges branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir badge
+          cp coverage/coverage.json badge/
+          cd badge
+          git init -q -b badges
+          git add coverage.json
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Update coverage badge"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges

@@ -218,7 +218,7 @@ private struct BlockRow: View {
     @Environment(AppModel.self) private var model
     let block: Block
     let createEntry: () -> Void
-    @State private var open = DebugSnapshots.hoverHour != nil
+    @State private var open = false
 
     private struct Item: Identifiable {
         let id: String
@@ -266,7 +266,7 @@ private struct BlockRow: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
 
-            if open {
+            if open || DemoStage.shared.openBlocks {
                 let items = self.items
                 VStack(spacing: 0) {
                     ForEach(items.prefix(10)) { item in
@@ -347,6 +347,13 @@ struct TimelineStrip: View {
 
     private func snap(_ t: Double) -> Double { (t / 300).rounded() * 300 }
 
+    /// The pointer's time, or the one a self-capture run asks for.
+    private var shownHover: Double? {
+        if let hover { return hover }
+        guard let hour = DemoStage.shared.hoverHour else { return nil }
+        return Clock.startOfDay(Date(timeIntervalSince1970: lo)).timeIntervalSince1970 + hour * 3600
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geo in
@@ -375,7 +382,7 @@ struct TimelineStrip: View {
                             .offset(x: CGFloat(drag.lowerBound - lo) * scale, y: entryTop)
                             .allowsHitTesting(false)
                     }
-                    if let hover, drag == nil {
+                    if let hover = shownHover, drag == nil {
                         Rectangle()
                             .fill(Brand.ink.opacity(0.45))
                             .frame(width: 1, height: height - axisHeight)
@@ -415,11 +422,6 @@ struct TimelineStrip: View {
             }
             .frame(height: height)
             .zIndex(1)
-            .onAppear {
-                if let hour = DebugSnapshots.hoverHour {
-                    hover = Clock.startOfDay(Date(timeIntervalSince1970: lo)).timeIntervalSince1970 + hour * 3600
-                }
-            }
 
             Text(readout)
                 .font(.caption)
@@ -508,7 +510,7 @@ struct TimelineStrip: View {
         if let drag {
             return "New entry \(Clock.time(drag.lowerBound)) – \(Clock.time(drag.upperBound)) · \(Format.duration(drag.upperBound - drag.lowerBound))"
         }
-        guard let hover else {
+        guard let hover = shownHover else {
             return "Drag across the timeline to add time by hand, for a meeting or anything away from the Mac."
         }
         var parts = [Clock.time(hover)]

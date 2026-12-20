@@ -167,7 +167,7 @@ final class AppModel {
     private var isRegularRun: Bool {
         let env = ProcessInfo.processInfo.environment
         return Bundle.main.bundleURL.pathExtension == "app"
-            && (env["TICKLESS_DB"] ?? "").isEmpty && (env["TICKLESS_SNAPSHOT_DIR"] ?? "").isEmpty
+            && (env["TICKLESS_DB"] ?? "").isEmpty && !DebugSnapshots.active
     }
 
     /// A tracker that is not running records nothing, so the first run turns this on.

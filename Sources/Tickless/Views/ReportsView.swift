@@ -39,18 +39,24 @@ struct ReportsView: View {
                 EmptyState(symbol: "chart.bar", title: "Nothing tracked in this period",
                            message: "Reports fill in on their own once there is activity to show.")
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        tiles
-                        if report.days.count > 1 { chart }
-                        PatternSection(pattern: pattern, series: series, dayCount: report.days.count)
-                        HStack(alignment: .top, spacing: 12) {
-                            projectTable
-                            appTable
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 24) {
+                            tiles.id("top")
+                            if report.days.count > 1 { chart }
+                            PatternSection(pattern: pattern, series: series, dayCount: report.days.count)
+                                .id("patterns")
+                            HStack(alignment: .top, spacing: 12) {
+                                projectTable
+                                appTable
+                            }
                         }
+                        .padding(.horizontal, 28)
+                        .padding(.bottom, 28)
                     }
-                    .padding(.horizontal, 28)
-                    .padding(.bottom, 28)
+                    .onChange(of: DemoStage.shared.reportsLower) { _, lower in
+                        proxy.scrollTo(lower ? "patterns" : "top", anchor: .top)
+                    }
                 }
             }
         }

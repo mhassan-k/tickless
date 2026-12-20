@@ -1,5 +1,20 @@
 import AppKit
+import Observation
 import SwiftUI
+
+/// State the app can be driven with while it photographs itself: where the pointer "is" on
+/// the timeline, whether blocks are open, what Activities shows. Unused in normal runs.
+@MainActor
+@Observable
+final class DemoStage {
+    static let shared = DemoStage()
+    /// Hour of the day (10.5 = 10:30) the timeline's hover card is shown at.
+    var hoverHour: Double? = DebugSnapshots.hoverHour
+    var openBlocks = DebugSnapshots.hoverHour != nil
+    var activitiesByApp = false
+    var search = ""
+    var reportsLower = false
+}
 
 /// Development aid: launched with TICKLESS_SNAPSHOT_DIR set, the app walks through its
 /// screens, saves a PNG of each into that folder and quits. The app draws its own window,
@@ -7,28 +22,28 @@ import SwiftUI
 enum DebugSnapshots {
     private static let env = ProcessInfo.processInfo.environment
     /// True while the app is only taking pictures of itself; permission notices are left out of them.
-    static let active = !(env["TICKLESS_SNAPSHOT_DIR"] ?? "").isEmpty
+    static let active = !(env["TICKLESS_SNAPSHOT_DIR"] ?? "").isEmpty || tourDir != nil
+    /// TICKLESS_TOUR_DIR=<folder> walks through the app like a short film: it saves numbered
+    /// frames and a tour.json with a caption and duration for each. scripts/make-demo.swift
+    /// turns that folder into the animation in the README.
+    static let tourDir: String? = env["TICKLESS_TOUR_DIR"].flatMap { $0.isEmpty ? nil : $0 }
     /// TICKLESS_SNAPSHOT_HOVER=10.5 shows the timeline's hover card at 10:30 and opens every block,
     /// so those states can be captured without a pointer.
-    static let hoverHour: Double? = env["TICKLESS_SNAPSHOT_DIR"] == nil ? nil : env["TICKLESS_SNAPSHOT_HOVER"].flatMap(Double.init)
+    nonisolated static let hoverHour: Double? = ProcessInfo.processInfo.environment["TICKLESS_SNAPSHOT_DIR"] == nil
+        ? nil : ProcessInfo.processInfo.environment["TICKLESS_SNAPSHOT_HOVER"].flatMap(Double.init)
 
     @MainActor
     static func runIfRequested(model: AppModel) {
+        if let tourDir {
+            placeWindow()
+            runTour(model: model, dir: tourDir)
+            return
+        }
         guard let dir = ProcessInfo.processInfo.environment["TICKLESS_SNAPSHOT_DIR"], !dir.isEmpty else { return }
         if ProcessInfo.processInfo.environment["TICKLESS_APPEARANCE"] == "dark" {
             NSApp.appearance = NSAppearance(named: .darkAqua)
         }
-        // TICKLESS_SNAPSHOT_SIZE=1160x1500 captures a taller window, to see below the fold.
-        // The window is moved to the sharpest display first, so text is drawn at full resolution.
-        let size = env["TICKLESS_SNAPSHOT_SIZE"]?.split(separator: "x").compactMap { Double($0) } ?? []
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            guard let window = NSApp.windows.first(where: { $0.styleMask.contains(.titled) }) else { return }
-            if size.count == 2 { window.setContentSize(NSSize(width: size[0], height: size[1])) }
-            if let screen = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor }) {
-                let area = screen.visibleFrame
-                window.setFrameTopLeftPoint(NSPoint(x: area.minX + 40, y: area.maxY - 20))
-            }
-        }
+        placeWindow()
         let panes = Pane.allCases
         func step(_ index: Int) {
             guard index < panes.count else {
@@ -44,6 +59,110 @@ enum DebugSnapshots {
         }
         // The window is placed and sized after a second; give the first screen time to lay out again.
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { step(0) }
+    }
+
+    /// TICKLESS_SNAPSHOT_SIZE=1160x1500 captures a taller window, to see below the fold.
+    /// The window is moved to the sharpest display first, so text is drawn at full resolution.
+    @MainActor
+    private static func placeWindow() {
+        let size = env["TICKLESS_SNAPSHOT_SIZE"]?.split(separator: "x").compactMap { Double($0) } ?? []
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            guard let window = NSApp.windows.first(where: { $0.styleMask.contains(.titled) }) else { return }
+            if size.count == 2 { window.setContentSize(NSSize(width: size[0], height: size[1])) }
+            if let screen = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor }) {
+                let area = screen.visibleFrame
+                window.setFrameTopLeftPoint(NSPoint(x: area.minX + 40, y: area.maxY - 20))
+            }
+        }
+    }
+
+    // MARK: Tour
+
+    private struct TourStep {
+        let caption: String
+        let seconds: Double
+        /// Time to let the screen settle before the frame is taken.
+        var settle: Double = 0.9
+        /// Photograph the menu bar panel instead of the main window.
+        var panel = false
+        let apply: @MainActor (AppModel, DemoStage) -> Void
+    }
+
+    @MainActor
+    private static func tourSteps() -> [TourStep] {
+        let pointing = "Point at any moment to see the app, the tab and the project."
+        var steps: [TourStep] = [
+            TourStep(caption: "The day records itself. There is no timer to start.", seconds: 2.8, settle: 1.6) { model, stage in
+                model.pane = .day
+                stage.hoverHour = nil
+                stage.openBlocks = false
+            },
+        ]
+        for hour in [9.3, 9.75, 10.2, 10.45, 10.9, 11.4] {
+            steps.append(TourStep(caption: pointing, seconds: 1.0, settle: 0.5) { _, stage in stage.hoverHour = hour })
+        }
+        steps += [
+            TourStep(caption: "Open a block to see every window and tab inside it.", seconds: 3.0) { _, stage in
+                stage.hoverHour = nil
+                stage.openBlocks = true
+            },
+            TourStep(caption: "The same day four ways: websites, apps, windows and keywords.", seconds: 3.4, settle: 1.4) { model, stage in
+                stage.openBlocks = false
+                model.pane = .activities
+            },
+            TourStep(caption: "Search, then drill into any app.", seconds: 3.0, settle: 1.4) { _, stage in
+                stage.activitiesByApp = true
+                stage.search = "github"
+            },
+            TourStep(caption: "The week at a glance, stacked by project.", seconds: 3.0, settle: 1.6) { model, stage in
+                stage.search = ""
+                stage.activitiesByApp = false
+                model.pane = .reports
+            },
+            TourStep(caption: "When you work: time of day and days of the week.", seconds: 3.4, settle: 1.4) { _, stage in
+                stage.reportsLower = true
+            },
+            TourStep(caption: "Turn tracked time into entries you can bill.", seconds: 3.0, settle: 1.4) { model, stage in
+                stage.reportsLower = false
+                model.pane = .billing
+            },
+            TourStep(caption: "Rules file your time for you.", seconds: 3.0, settle: 1.4) { model, _ in model.pane = .projects },
+            TourStep(caption: "Everything stays on this Mac.", seconds: 3.0, settle: 1.4) { model, _ in model.pane = .settings },
+            TourStep(caption: "And it lives in the menu bar, out of the way.", seconds: 3.0, settle: 0.4, panel: true) { _, _ in },
+            TourStep(caption: "Dark mode has its own palette.", seconds: 3.4, settle: 2.0) { model, stage in
+                NSApp.appearance = NSAppearance(named: .darkAqua)
+                model.pane = .day
+                stage.hoverHour = 10.45
+            },
+        ]
+        return steps
+    }
+
+    @MainActor
+    private static func runTour(model: AppModel, dir: String) {
+        let steps = tourSteps()
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            var manifest: [[String: Any]] = []
+            for (index, step) in steps.enumerated() {
+                step.apply(model, DemoStage.shared)
+                try? await Task.sleep(for: .seconds(step.settle))
+                let name = String(format: "%03d.png", index + 1)
+                if step.panel {
+                    let panel = ImageRenderer(content: MenuBarView().environment(model))
+                    panel.scale = 2
+                    write(panel.nsImage, to: "\(dir)/\(name)")
+                } else {
+                    capture(to: "\(dir)/\(name)")
+                }
+                manifest.append(["file": name, "caption": step.caption, "seconds": step.seconds])
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted]) {
+                try? data.write(to: URL(fileURLWithPath: "\(dir)/tour.json"))
+            }
+            NSApp.terminate(nil)
+        }
     }
 
     /// The pieces that live outside the main window: the menu bar panel and both menu bar icons.

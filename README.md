@@ -5,6 +5,15 @@
 <h1 align="center">tickless</h1>
 
 <p align="center">
+  <a href="https://github.com/mhassan-k/tickless/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mhassan-k/tickless/ci.yml?branch=main&label=CI&logo=github" alt="CI status"></a>
+  <a href="https://github.com/mhassan-k/tickless/actions/workflows/ci.yml"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmhassan-k%2Ftickless%2Fbadges%2Fcoverage.json" alt="Line coverage of the core library"></a>
+  <a href="https://github.com/mhassan-k/tickless/actions/workflows/security.yml"><img src="https://img.shields.io/github/actions/workflow/status/mhassan-k/tickless/security.yml?branch=main&label=security&logo=github" alt="Security checks status"></a>
+  <a href="https://github.com/mhassan-k/tickless/releases/latest"><img src="https://img.shields.io/github/v/release/mhassan-k/tickless?label=release&color=CC3410" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mhassan-k/tickless?label=license" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-14171A?logo=apple" alt="macOS 14 or later">
+</p>
+
+<p align="center">
   <b>Time tracking for macOS with nothing to start and nothing to stop.</b><br>
   It watches what is in front, files it under your projects, and keeps every second on your Mac.
 </p>
@@ -15,7 +24,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/timeline.png" alt="The Tickless timeline: a day drawn as a strip, with a card showing the tab that was in front at 10:24">
+  <img src="docs/demo.gif" alt="A walkthrough of Tickless: the timeline and its hover card, opened blocks, activities, search, reports, time entries, rules, privacy settings, the menu bar panel and dark mode">
+</p>
+
+<p align="center">
+  <sub>A 40 second tour of every screen. The app recorded it itself, from made-up demo data.</sub>
 </p>
 
 ## The timer is the problem
@@ -29,6 +42,8 @@ Tickless removes the timer. It runs in the menu bar and writes down what you act
 The mark says the same thing. It is a clock face with no ticks and no hands. Only the time you have already spent is filled in.
 
 ## What it looks like
+
+![The Tickless timeline: a day drawn as a strip, with a card showing the tab that was in front at 10:24](docs/screenshots/timeline.png)
 
 | Where the day went | Where the week went |
 | --- | --- |
@@ -142,6 +157,12 @@ open build/Tickless.app
 ./scripts/test.sh
 ```
 
+The tests with a coverage report for the core:
+
+```bash
+./scripts/coverage.sh
+```
+
 To make a disk image you can share:
 
 ```bash
@@ -161,7 +182,27 @@ About 5,500 lines of Swift, no third-party dependencies, 23 tests.
 | `Sources/Tickless/Brand.swift` | Colours, the mark, buttons, cards and headers. Every screen takes its look from here. |
 | `Tests/TicklessCoreTests` | Tests for the core. |
 | `brand/` | The mark and the app icon as SVG. |
-| `scripts/` | Build, test, icon and disk image scripts. |
+| `scripts/` | Build, test, coverage, icon, disk image and walkthrough scripts. |
+| `.github/workflows/` | The checks that run on every push. |
+
+## Checks on every push
+
+| Check | What it does |
+| --- | --- |
+| **CI** | Builds the package, runs the tests, and builds the universal app bundle on a macOS runner. |
+| **Coverage** | Measures line coverage of `TicklessCore` and fails the build under 75%. The views and the capture code are not measured. |
+| **Secret scan** | Gitleaks reads the whole history for keys and tokens. |
+| **CodeQL** | GitHub's static analysis for Swift, on every push and once a week. |
+
+The walkthrough at the top is made by script too. The app photographs itself and `scripts/make-demo.swift` assembles the frames. It shows whatever database you point it at, so use one you are happy to share. Nothing is recorded during a tour.
+
+```bash
+open -n -W --env TICKLESS_TOUR_DIR=/tmp/tour --env TICKLESS_DB=/path/to/demo.sqlite build/Tickless.app
+```
+
+```bash
+swift scripts/make-demo.swift /tmp/tour docs/demo.gif
+```
 
 A few details that were worth getting right:
 
