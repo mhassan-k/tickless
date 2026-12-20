@@ -1,0 +1,155 @@
+import AppKit
+import SwiftUI
+import TicklessCore
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Closing the window leaves Tickless tracking from the menu bar.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Started by macOS at login: stay in the menu bar instead of opening the window.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let atLogin = event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        MainActor.assumeIsolated {
+            if atLogin {
+                DispatchQueue.main.async {
+                    for window in NSApp.windows where window.styleMask.contains(.titled) { window.close() }
+                }
+            }
+            DebugSnapshots.runIfRequested(model: TicklessApp.model)
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { TicklessApp.model.shutdown() }
+    }
+}
+
+@main
+struct TicklessApp: App {
+    @MainActor static let model = AppModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var model = TicklessApp.model
+
+    init() {
+        Brand.useNeutralAccent()
+    }
+
+    private var counting: Bool {
+        if case .tracking = model.trackerState { return true }
+        return false
+    }
+
+    var body: some Scene {
+        Window("Tickless", id: "main") {
+            RootView()
+                .environment(model)
+                .frame(minWidth: 980, minHeight: 600)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1160, height: 760)
+
+        MenuBarExtra {
+            MenuBarView().environment(model)
+        } label: {
+            Label {
+                Text(MenuBarView.short(model.todaySeconds))
+            } icon: {
+                Image(nsImage: Brand.menuBarImage(counting: counting))
+            }
+            .labelStyle(.titleAndIcon)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+/// The panel under the menu bar item: what is being tracked right now, and today's total.
+struct MenuBarView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+
+    static func short(_ seconds: Double) -> String {
+        seconds < 60 ? "0m" : Format.duration(seconds)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Wordmark(size: 15)
+            VStack(alignment: .leading, spacing: 4) {
+                SectionLabel("Tracked today")
+                Text(Self.short(model.todaySeconds))
+                    .font(Brand.mono(34, .medium))
+                    .tracking(-1)
+                    .foregroundStyle(Brand.ink)
+            }
+            TrackerStatusView()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(padding: 12)
+            HStack(spacing: 8) {
+                Button(model.paused ? "Resume tracking" : "Pause tracking") {
+                    model.setPaused(!model.paused)
+                }
+                .buttonStyle(.brandSecondary)
+                Spacer()
+                Button("Open Tickless") {
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                .buttonStyle(.brandPrimary)
+                .keyboardShortcut(.defaultAction)
+            }
+            Button("Quit Tickless") { NSApp.terminate(nil) }
+                .buttonStyle(.plain)
+                .font(.caption)
+                .foregroundStyle(Brand.muted)
+        }
+        .padding(16)
+        .frame(width: 300)
+        .background(Brand.paper)
+    }
+}
+
+/// What the tracker is doing: a state label, then what it is looking at.
+/// The signal dot shows only while time is being counted.
+struct TrackerStatusView: View {
+    @Environment(AppModel.self) private var model
+
+    private var content: (live: Bool, label: String, title: String, detail: String) {
+        switch model.trackerState {
+        case .starting:
+            return (false, "Starting", "Getting ready", "")
+        case .tracking(let sample):
+            let detail = sample.title.isEmpty ? hostOf(sample.url) : sample.title
+            return (true, "Recording", sample.app, detail)
+        case .idle:
+            return (false, "Idle", "Not counting", "Until you are back")
+        case .paused:
+            return (false, "Paused", "Nothing is being recorded", "")
+        case .asleep:
+            return (false, "Asleep", "Screen locked or asleep", "")
+        case .excluded:
+            return (false, "Not recorded", "On your never-track list", "")
+        case .privateBrowsing:
+            return (false, "Not recorded", "Private browsing window", "")
+        }
+    }
+
+    var body: some View {
+        let c = content
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(c.live ? Brand.signal : Color.clear)
+                    .overlay(Circle().strokeBorder(c.live ? Brand.signal : Brand.muted, lineWidth: 1.5))
+                    .frame(width: 8, height: 8)
+                SectionLabel(c.label)
+            }
+            Text(c.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Brand.ink).lineLimit(1)
+            if !c.detail.isEmpty {
+                Text(c.detail).font(.caption).foregroundStyle(Brand.muted).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -1,0 +1,575 @@
+import SwiftUI
+import TicklessCore
+
+/// One day: the timeline strip, blocks ready to turn into entries, and the day's entries.
+struct DayView: View {
+    @Environment(AppModel.self) private var model
+    @State private var day = Clock.startOfDay(Date())
+    @State private var activities: [Activity] = []
+    @State private var entries: [TimeEntry] = []
+    @State private var blocks: [Block] = []
+    @State private var report = Report()
+    @State private var draft: EntryDraft?
+
+    private struct LoadKey: Equatable {
+        let day: Date
+        let revision: Int
+    }
+
+    private var from: Double { day.timeIntervalSince1970 }
+    private var to: Double {
+        (Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86400)).timeIntervalSince1970
+    }
+    private var isToday: Bool { Calendar.current.isDateInToday(day) }
+
+    /// Hours shown on the strip: the working day, widened to include everything recorded.
+    private var visible: (lo: Double, hi: Double) {
+        var lo = from + 9 * 3600
+        var hi = from + 18 * 3600
+        let starts = activities.map(\.start) + entries.map(\.start)
+        let ends = activities.map(\.end) + entries.map(\.end)
+        if let first = starts.min() { lo = min(lo, first) }
+        if let last = ends.max() { hi = max(hi, last) }
+        if isToday { hi = max(hi, Date().timeIntervalSince1970) }
+        lo = max(from, (lo / 3600).rounded(.down) * 3600)
+        hi = min(to, (hi / 3600).rounded(.up) * 3600)
+        return (lo, max(hi, lo + 3600))
+    }
+
+    var body: some View {
+        // The header sits above the scroll view, as on every other screen.
+        VStack(spacing: 0) {
+        header
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    TimelineStrip(lo: visible.lo, hi: visible.hi, activities: activities, entries: entries,
+                                  showNow: isToday,
+                                  onSelect: { start, end in draft = EntryDraft(start: start, end: end) },
+                                  onOpenEntry: { draft = EntryDraft($0) })
+                        .zIndex(1)
+                    if !legend.isEmpty { legendRow }
+                }
+                .card(padding: 16)
+                // The hover card hangs below the strip, over the rows that follow.
+                .zIndex(1)
+                blocksSection
+                entriesSection
+            }
+            .padding(.horizontal, 28)
+            .padding(.bottom, 28)
+        }
+        }
+        .task(id: LoadKey(day: day, revision: model.revision)) { load() }
+        .sheet(item: $draft) { EntryEditor(draft: $0) }
+    }
+
+    private func load() {
+        activities = model.store.activities(from: from, to: to)
+        entries = model.store.entries(from: from, to: to)
+        let segments = Timeline.segments(activities: activities, entries: entries, from: from, to: to)
+        blocks = Timeline.blocks(from: segments)
+        report = Report.build(segments: segments, tree: model.tree, from: from, to: to)
+    }
+
+    private func shift(_ days: Int) {
+        day = Calendar.current.date(byAdding: .day, value: days, to: day) ?? day
+    }
+
+    private var header: some View {
+        var parts: [String] = []
+        if let score = report.productivity { parts.append("Productivity \(Format.percent(score))") }
+        if report.total > 0 {
+            parts.append("\(Format.percent(report.assigned / report.total)) filed under projects")
+        }
+        return PaneHeader(eyebrow: day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
+                          title: report.total < 60 ? "0m" : Format.duration(report.total),
+                          titleFont: Brand.mono(40, .medium),
+                          detail: parts.joined(separator: " · ")) {
+            Button { shift(-1) } label: { Image(systemName: "chevron.left") }
+                .buttonStyle(.brandIcon)
+                .help("Previous day")
+                .accessibilityLabel("Previous day")
+            Button("Today") { day = Clock.startOfDay(Date()) }
+                .buttonStyle(.brandSecondary)
+                .disabled(isToday)
+            Button { shift(1) } label: { Image(systemName: "chevron.right") }
+                .buttonStyle(.brandIcon)
+                .help("Next day")
+                .accessibilityLabel("Next day")
+                .disabled(isToday)
+            Button("Add entry") {
+                let start = isToday ? Date().timeIntervalSince1970 - 3600 : from + 9 * 3600
+                draft = EntryDraft(start: max(from, start), end: max(from, start) + 3600)
+            }
+            .buttonStyle(.brandPrimary)
+        }
+    }
+
+    /// The day's projects, largest first, in the colours the strip uses.
+    private var legend: [(id: String, name: String, color: Color, seconds: Double)] {
+        var rows = report.byProject
+            .filter { $0.key != nil && $0.value >= 60 }
+            .sorted { ($0.value, $1.key ?? 0) > ($1.value, $0.key ?? 0) }
+            .prefix(5)
+            .map { (id: "p\($0.key ?? 0)", name: model.tree.name($0.key), color: model.color(for: $0.key), seconds: $0.value) }
+        if report.unassigned >= 60 {
+            rows.append((id: "none", name: "Unassigned", color: Palette.unassigned, seconds: report.unassigned))
+        }
+        return rows
+    }
+
+    private var legendRow: some View {
+        HStack(spacing: 16) {
+            ForEach(legend, id: \.id) { row in
+                HStack(spacing: 6) {
+                    ProjectDot(color: row.color)
+                    Text(row.name).foregroundStyle(Brand.muted).lineLimit(1)
+                    Text(Format.duration(row.seconds)).font(Brand.mono(11.5)).foregroundStyle(Brand.ink)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.caption)
+    }
+
+    @ViewBuilder
+    private var blocksSection: some View {
+        let shown = blocks.filter { $0.active >= 60 }
+        VStack(alignment: .leading, spacing: 10) {
+            SectionLabel("Tracked automatically")
+            if shown.isEmpty {
+                Text(isToday
+                     ? "Nothing yet. Keep working: Tickless records what is in front and groups it here."
+                     : "Nothing was tracked on this day.")
+                    .foregroundStyle(Brand.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card(padding: 16)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(shown) { block in
+                        BlockRow(block: block) {
+                            draft = EntryDraft(start: block.start, end: block.end, projectID: block.projectID,
+                                               title: block.topTitles.first?.title ?? block.topApps.first?.name ?? "")
+                        }
+                        if block.id != shown.last?.id { Hairline() }
+                    }
+                }
+                .card()
+                if shown.count < blocks.count {
+                    Text("\(blocks.count - shown.count) stretches under a minute are not listed; they still count in totals.")
+                        .font(.caption)
+                        .foregroundStyle(Brand.muted)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var entriesSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionLabel("Time entries")
+            if entries.isEmpty {
+                Text("Entries are time you file deliberately: a meeting away from the Mac, or tracked work you want to bill. Drag across the timeline to add one.")
+                    .foregroundStyle(Brand.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card(padding: 16)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(entries) { entry in
+                        Button { draft = EntryDraft(entry) } label: {
+                            HStack(spacing: 14) {
+                                Text("\(Clock.time(entry.start))–\(Clock.time(entry.end))")
+                                    .font(Brand.mono(12))
+                                    .foregroundStyle(Brand.muted)
+                                    .frame(width: 132, alignment: .leading)
+                                ProjectDot(color: model.color(for: entry.projectID))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(entry.title.isEmpty ? "Untitled" : entry.title)
+                                        .fontWeight(.medium)
+                                        .foregroundStyle(entry.title.isEmpty ? Brand.muted : Brand.ink)
+                                        .lineLimit(1)
+                                    Text(model.tree.path(entry.projectID))
+                                        .font(.callout)
+                                        .foregroundStyle(Brand.muted)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 12)
+                                StatusBadge(status: entry.billing)
+                                Text(Format.duration(entry.duration))
+                                    .font(Brand.mono(13, .medium))
+                                    .frame(width: 76, alignment: .trailing)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 11)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if entry.id != entries.last?.id { Hairline() }
+                    }
+                }
+                .card()
+            }
+        }
+    }
+}
+
+private struct BlockRow: View {
+    @Environment(AppModel.self) private var model
+    let block: Block
+    let createEntry: () -> Void
+    @State private var open = DebugSnapshots.hoverHour != nil
+
+    private struct Item: Identifiable {
+        let id: String
+        var label: String
+        var detail: String
+        var seconds: Double = 0
+        var activityIDs: [Int64] = []
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 14) {
+                Text("\(Clock.time(block.start))–\(Clock.time(block.end))")
+                    .font(Brand.mono(12))
+                    .foregroundStyle(Brand.muted)
+                    .frame(width: 132, alignment: .leading)
+                ProjectDot(color: model.color(for: block.projectID))
+                VStack(alignment: .leading, spacing: 2) {
+                    Menu {
+                        AssignMenu { model.assign(block.activityIDs, to: $0) }
+                        Button("Let rules decide") { model.letRulesDecide(block.activityIDs) }
+                    } label: {
+                        Text(model.tree.name(block.projectID))
+                            .fontWeight(.medium)
+                            .foregroundStyle(block.projectID == nil ? Brand.muted : Brand.ink)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("File this block under a project")
+                    Text(summary).font(.callout).foregroundStyle(Brand.muted).lineLimit(1)
+                }
+                Spacer(minLength: 12)
+                Text(Format.duration(block.active))
+                    .font(Brand.mono(13, .medium))
+                    .frame(width: 76, alignment: .trailing)
+                Button { open.toggle() } label: {
+                    Image(systemName: open ? "chevron.up" : "chevron.down")
+                }
+                .buttonStyle(.brandIcon)
+                .help(open ? "Hide what was in front" : "Show the windows and tabs in this block")
+                .accessibilityLabel(open ? "Hide details" : "Show details")
+                Button("Create entry", action: createEntry)
+                    .buttonStyle(.brandSecondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+
+            if open {
+                let items = self.items
+                VStack(spacing: 0) {
+                    ForEach(items.prefix(10)) { item in
+                        HStack(spacing: 10) {
+                            Text(item.label).lineLimit(1).truncationMode(.middle)
+                            Text(item.detail).font(.caption).foregroundStyle(Brand.muted).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text(Format.duration(item.seconds)).font(Brand.mono(11.5)).foregroundStyle(Brand.muted)
+                        }
+                        .font(.callout)
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            Menu("File under") { AssignMenu { model.assign(item.activityIDs, to: $0) } }
+                            Button("Let rules decide") { model.letRulesDecide(item.activityIDs) }
+                        }
+                    }
+                    if items.count > 10 {
+                        Text("and \(items.count - 10) shorter ones")
+                            .font(.caption)
+                            .foregroundStyle(Brand.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 4)
+                    }
+                }
+                .padding(.leading, 16 + 132 + 14 + 8 + 14)
+                .padding(.trailing, 16)
+                .padding(.bottom, 10)
+            }
+        }
+    }
+
+    private var summary: String {
+        let apps = block.topApps.prefix(3).map(\.name).joined(separator: ", ")
+        if let title = block.topTitles.first?.title { return "\(apps) · \(title)" }
+        return apps
+    }
+
+    /// Every window, tab and document seen in the block, longest first.
+    private var items: [Item] {
+        var out: [String: Item] = [:]
+        for segment in block.segments {
+            guard let a = segment.activity else { continue }
+            let host = hostOf(a.url)
+            let label = !a.title.isEmpty ? a.title : (!host.isEmpty ? host : a.app)
+            let detail = !host.isEmpty ? host : (label == a.app ? "" : a.app)
+            let key = a.bundleID + "\u{1}" + label + "\u{1}" + host
+            var item = out[key] ?? Item(id: key, label: label, detail: detail)
+            item.seconds += segment.duration
+            item.activityIDs.append(a.id)
+            out[key] = item
+        }
+        return out.values.sorted { ($0.seconds, $1.id) > ($1.seconds, $0.id) }
+    }
+}
+
+/// The day drawn left to right: time entries on top, automatic activity underneath.
+/// Dragging across it starts a new entry for that span.
+struct TimelineStrip: View {
+    @Environment(AppModel.self) private var model
+    let lo: Double
+    let hi: Double
+    let activities: [Activity]
+    let entries: [TimeEntry]
+    let showNow: Bool
+    let onSelect: (Double, Double) -> Void
+    let onOpenEntry: (TimeEntry) -> Void
+
+    @State private var drag: ClosedRange<Double>?
+    @State private var hover: Double?
+
+    private let axisHeight: CGFloat = 18
+    private let entryTop: CGFloat = 22
+    private let entryHeight: CGFloat = 26
+    private let activityTop: CGFloat = 54
+    private let activityHeight: CGFloat = 40
+    private var height: CGFloat { activityTop + activityHeight }
+
+    private func snap(_ t: Double) -> Double { (t / 300).rounded() * 300 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { geo in
+                let width = max(1, geo.size.width)
+                let scale = width / CGFloat(hi - lo)
+                let time: (CGFloat) -> Double = { x in lo + Double(min(max(0, x), width) / scale) }
+
+                ZStack(alignment: .topLeading) {
+                    Canvas { context, size in
+                        draw(&context, size: size, scale: scale)
+                    }
+                    ForEach(entries) { entry in
+                        let start = max(entry.start, lo), end = min(entry.end, hi)
+                        if end > start {
+                            entryChip(entry)
+                                .frame(width: max(8, CGFloat(end - start) * scale), height: entryHeight)
+                                .offset(x: CGFloat(start - lo) * scale, y: entryTop)
+                        }
+                    }
+                    if let drag {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Brand.ink.opacity(0.12))
+                            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Brand.ink, lineWidth: 1))
+                            .frame(width: max(1, CGFloat(drag.upperBound - drag.lowerBound) * scale),
+                                   height: height - entryTop)
+                            .offset(x: CGFloat(drag.lowerBound - lo) * scale, y: entryTop)
+                            .allowsHitTesting(false)
+                    }
+                    if let hover, drag == nil {
+                        Rectangle()
+                            .fill(Brand.ink.opacity(0.45))
+                            .frame(width: 1, height: height - axisHeight)
+                            .offset(x: CGFloat(hover - lo) * scale, y: axisHeight)
+                            .allowsHitTesting(false)
+                        if let activity = activities.last(where: { $0.start <= hover && hover < $0.end }) {
+                            let cardWidth = min(340, width)
+                            ActivityHoverCard(activity: activity, time: hover)
+                                .frame(width: cardWidth, alignment: .leading)
+                                .offset(x: min(max(0, CGFloat(hover - lo) * scale - cardWidth / 2), width - cardWidth),
+                                        y: height + 8)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                }
+                .frame(width: width, height: height, alignment: .topLeading)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 4)
+                        .onChanged { value in
+                            let a = snap(time(value.startLocation.x)), b = snap(time(value.location.x))
+                            drag = min(a, b)...max(a, b)
+                        }
+                        .onEnded { _ in
+                            if let drag, drag.upperBound - drag.lowerBound >= 300 {
+                                onSelect(drag.lowerBound, drag.upperBound)
+                            }
+                            drag = nil
+                        }
+                )
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let point): hover = time(point.x)
+                    case .ended: hover = nil
+                    }
+                }
+            }
+            .frame(height: height)
+            .zIndex(1)
+            .onAppear {
+                if let hour = DebugSnapshots.hoverHour {
+                    hover = Clock.startOfDay(Date(timeIntervalSince1970: lo)).timeIntervalSince1970 + hour * 3600
+                }
+            }
+
+            Text(readout)
+                .font(.caption)
+                .foregroundStyle(Brand.muted)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func entryChip(_ entry: TimeEntry) -> some View {
+        let color = model.color(for: entry.projectID)
+        let name = entry.title.isEmpty ? model.tree.name(entry.projectID) : entry.title
+        return Button { onOpenEntry(entry) } label: {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 7, height: 7)
+                Text(name)
+                    .font(.caption)
+                    .foregroundStyle(Brand.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 7)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Brand.surface, in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Brand.ink, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("\(name) · \(Clock.time(entry.start)) – \(Clock.time(entry.end))")
+    }
+
+    private func draw(_ context: inout GraphicsContext, size: CGSize, scale: CGFloat) {
+        // Lanes.
+        let entryLane = CGRect(x: 0, y: entryTop, width: size.width, height: entryHeight)
+        let activityLane = CGRect(x: 0, y: activityTop, width: size.width, height: activityHeight)
+        context.fill(Path(roundedRect: entryLane, cornerRadius: 5), with: .color(Brand.track.opacity(0.55)))
+        context.fill(Path(roundedRect: activityLane, cornerRadius: 5), with: .color(Brand.track))
+
+        // Hour grid and labels.
+        let hourWidth = 3600 * scale
+        let step = hourWidth >= 44 ? 1 : (hourWidth >= 22 ? 2 : 4)
+        var hour = lo
+        var index = 0
+        while hour <= hi + 1 {
+            let x = CGFloat(hour - lo) * scale
+            if index % step == 0 {
+                var line = Path()
+                line.move(to: CGPoint(x: x, y: axisHeight))
+                line.addLine(to: CGPoint(x: x, y: size.height))
+                context.stroke(line, with: .color(Brand.hairline), lineWidth: 1)
+                if hour < hi {
+                    let label = Date(timeIntervalSince1970: hour).formatted(.dateTime.hour())
+                    context.draw(Text(label).font(Brand.mono(10)).foregroundStyle(Brand.muted),
+                                 at: CGPoint(x: x + 3, y: 0), anchor: .topLeading)
+                }
+            }
+            hour += 3600
+            index += 1
+        }
+
+        // Activity, coloured by project.
+        var clip = context
+        clip.clip(to: Path(roundedRect: activityLane, cornerRadius: 5))
+        for activity in activities {
+            let start = max(activity.start, lo), end = min(activity.end, hi)
+            guard end > start else { continue }
+            let rect = CGRect(x: CGFloat(start - lo) * scale, y: activityTop,
+                              width: max(1, CGFloat(end - start) * scale), height: activityHeight)
+            clip.fill(Path(rect), with: .color(model.color(for: activity.projectID)))
+        }
+
+        if showNow {
+            let now = Date().timeIntervalSince1970
+            if now >= lo && now <= hi {
+                let x = CGFloat(now - lo) * scale
+                var line = Path()
+                line.move(to: CGPoint(x: x, y: axisHeight))
+                line.addLine(to: CGPoint(x: x, y: size.height))
+                context.stroke(line, with: .color(Brand.signal), lineWidth: 2)
+            }
+        }
+    }
+
+    private var readout: String {
+        if let drag {
+            return "New entry \(Clock.time(drag.lowerBound)) – \(Clock.time(drag.upperBound)) · \(Format.duration(drag.upperBound - drag.lowerBound))"
+        }
+        guard let hover else {
+            return "Drag across the timeline to add time by hand, for a meeting or anything away from the Mac."
+        }
+        var parts = [Clock.time(hover)]
+        if let entry = entries.last(where: { $0.start <= hover && hover < $0.end }) {
+            parts.append("Entry: " + (entry.title.isEmpty ? model.tree.name(entry.projectID) : entry.title))
+        }
+        if !activities.contains(where: { $0.start <= hover && hover < $0.end }), parts.count == 1 {
+            parts.append("nothing tracked")
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+
+/// What was in front at the moment under the pointer: app, window or tab, address, project.
+private struct ActivityHoverCard: View {
+    @Environment(AppModel.self) private var model
+    let activity: Activity
+    let time: Double
+
+    private var address: String {
+        if !activity.url.isEmpty {
+            let host = hostOf(activity.url)
+            let path = URLComponents(string: activity.url)?.path ?? ""
+            return path.count > 1 ? host + path : host
+        }
+        return activity.path
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Clock.time(time)).font(Brand.mono(15, .medium))
+                Spacer()
+                Text("\(Clock.time(activity.start))–\(Clock.time(activity.end)) · \(Format.duration(activity.duration))")
+                    .font(Brand.mono(10.5))
+                    .foregroundStyle(Brand.muted)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                SectionLabel(activity.app)
+                if !activity.title.isEmpty {
+                    Text(activity.title).fontWeight(.medium).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+                if !address.isEmpty {
+                    Text(address).font(.caption).foregroundStyle(Brand.muted).lineLimit(1).truncationMode(.middle)
+                }
+            }
+            Hairline()
+            HStack(spacing: 6) {
+                ProjectDot(color: model.color(for: activity.projectID))
+                Text(model.tree.path(activity.projectID)).lineLimit(1)
+                Spacer(minLength: 8)
+                if activity.projectID != nil {
+                    Text(activity.manual ? "filed by hand" : "filed by a rule").foregroundStyle(Brand.muted)
+                }
+            }
+            .font(.caption)
+        }
+        .padding(12)
+        .background(Brand.surface, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Brand.hairline))
+        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+    }
+}
