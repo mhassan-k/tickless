@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/mhassan-k/tickless/releases/latest"><b>Download the latest release</b></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/timeline.png" alt="The Tickless timeline: a day drawn as a strip, with a card showing the tab that was in front at 10:24">
 </p>
 
@@ -111,6 +115,15 @@ Two sources feed the capture step.
 - **Each browser** hands over its active tab. Safari and Chrome-family browsers (Chrome, Edge, Brave, Arc, Vivaldi, Opera and others) answer directly. Firefox-family and other browsers are read through Accessibility.
 
 macOS asks for each permission once. Without them, Tickless still records which app is in front.
+
+## Install it
+
+1. Download the disk image from the [latest release](https://github.com/mhassan-k/tickless/releases/latest) and open it.
+2. Drag Tickless to Applications.
+3. The app is not notarized. Open it once, then choose Open Anyway under System Settings, Privacy & Security.
+4. Press **Allow…** in the notice so Tickless can read window titles.
+
+Needs macOS 14 or later. Runs on Apple silicon and Intel.
 
 ## Build it
 
