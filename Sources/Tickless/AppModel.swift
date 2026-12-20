@@ -33,6 +33,14 @@ final class AppModel {
     private(set) var opensAtLogin = false
     /// Set when macOS is holding the login item until the user approves it in System Settings.
     private(set) var loginItemNeedsApproval = false
+    /// Whether the MCP server answers at all, may change data, and may show titles and addresses.
+    private(set) var mcpEnabled = false
+    private(set) var mcpAllowWrites = false
+    private(set) var mcpHideDetails = false
+    /// Which engine writes summaries. Off until the user picks one.
+    private(set) var aiEngine: SummaryEngineKind = .off
+    private(set) var aiModel: ClaudeModel = .standard
+    private(set) var hasClaudeKey = false
     var errorMessage: String?
     /// The screen shown in the main window.
     var pane: Pane = .day
@@ -41,13 +49,7 @@ final class AppModel {
 
     @ObservationIgnored private var ticksSinceRefresh = 0
 
-    static var databaseURL: URL {
-        if let override = ProcessInfo.processInfo.environment["TICKLESS_DB"], !override.isEmpty {
-            return URL(fileURLWithPath: override)
-        }
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent("Tickless", isDirectory: true).appendingPathComponent("tickless.sqlite")
-    }
+    static var databaseURL: URL { DataStore.defaultURL }
 
     init() {
         let url = Self.databaseURL
@@ -66,6 +68,12 @@ final class AppModel {
         paused = store.setting("paused") == "1"
         idleMinutes = Int(store.setting("idleMinutes") ?? "") ?? 3
         countMediaAsActive = store.setting("countMedia") != "0"
+        mcpEnabled = store.setting(MCPSettings.enabled) == "1"
+        mcpAllowWrites = store.setting(MCPSettings.allowWrites) == "1"
+        mcpHideDetails = store.setting(MCPSettings.hideDetails) == "1"
+        aiEngine = SummaryEngineKind(rawValue: store.setting(SummarySettings.engine) ?? "") ?? .off
+        aiModel = ClaudeModel(rawValue: store.setting(SummarySettings.model) ?? "") ?? .standard
+        hasClaudeKey = Keychain.exists(Keychain.claudeKey)
         reloadCaches()
 
         let recorder = ActivityRecorder(store: store, engine: RulesEngine(rules: rules))
@@ -89,6 +97,11 @@ final class AppModel {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
                                                queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.recheckAccessibility() }
+        }
+        // An AI assistant added an entry or filed activity through the MCP server.
+        DistributedNotificationCenter.default().addObserver(forName: MCPSettings.dataChanged, object: nil,
+                                                            queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dataChanged() }
         }
         configureLoginItem()
     }
@@ -161,6 +174,76 @@ final class AppModel {
         countMediaAsActive = value
         tracker.countMediaAsActive = value
         store.setSetting("countMedia", value ? "1" : "0")
+    }
+
+    // MARK: - AI assistants and summaries
+
+    func setMCPEnabled(_ value: Bool) {
+        mcpEnabled = value
+        store.setSetting(MCPSettings.enabled, value ? "1" : "0")
+    }
+
+    func setMCPAllowWrites(_ value: Bool) {
+        mcpAllowWrites = value
+        store.setSetting(MCPSettings.allowWrites, value ? "1" : "0")
+    }
+
+    func setMCPHideDetails(_ value: Bool) {
+        mcpHideDetails = value
+        store.setSetting(MCPSettings.hideDetails, value ? "1" : "0")
+    }
+
+    /// Where the MCP server program sits: beside the app's own program.
+    var mcpExecutablePath: String {
+        let beside = Bundle.main.executableURL?.deletingLastPathComponent()
+            .appendingPathComponent(MCPSettings.executableName).path
+        return beside ?? "/Applications/Tickless.app/Contents/MacOS/" + MCPSettings.executableName
+    }
+
+    func setAIEngine(_ value: SummaryEngineKind) {
+        aiEngine = value
+        store.setSetting(SummarySettings.engine, value.rawValue)
+    }
+
+    func setAIModel(_ value: ClaudeModel) {
+        aiModel = value
+        store.setSetting(SummarySettings.model, value.rawValue)
+    }
+
+    /// Stores the key in the keychain. An empty key removes it.
+    func setClaudeKey(_ value: String) {
+        let key = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if key.isEmpty {
+            Keychain.delete(Keychain.claudeKey)
+        } else if !Keychain.save(key, account: Keychain.claudeKey) {
+            errorMessage = "macOS did not let Tickless save the key to your keychain."
+        }
+        hasClaudeKey = Keychain.exists(Keychain.claudeKey)
+    }
+
+    /// The table an engine would be given for a period.
+    func summaryInput(from: Double, to: Double) -> SummaryInput {
+        SummaryInput.build(activities: store.activities(from: from, to: to), entries: store.entries(from: from, to: to),
+                           tree: tree, from: from, to: to, limit: Summarizer.rowLimit(aiEngine))
+    }
+
+    /// Writes a summary of a period with the chosen engine and keeps it for next time.
+    func summarize(from: Double, to: Double) async -> Result<StoredSummary, SummaryFailure> {
+        let engine = aiEngine, model = aiModel
+        let input = summaryInput(from: from, to: to)
+        guard !input.isEmpty else {
+            return .failure(SummaryFailure("There is not enough tracked time in this period to summarize."))
+        }
+        switch await Summarizer.run(engine: engine, model: model, table: input.text) {
+        case .success(let text):
+            let summary = StoredSummary(text: text, engine: engine.rawValue,
+                                        model: engine == .claude ? model.rawValue : "",
+                                        createdAt: Date().timeIntervalSince1970)
+            store.saveSummary(summary, from: from, to: to)
+            return .success(summary)
+        case .failure(let failure):
+            return .failure(failure)
+        }
     }
 
     // MARK: - Open at login

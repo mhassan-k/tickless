@@ -20,19 +20,28 @@ APP="${APP:-build/Tickless.app}"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
+# Two programs go in the bundle: the app, and the MCP server an AI assistant can start.
+PRODUCTS=(Tickless tickless-mcp)
 if [[ "${UNIVERSAL:-0}" == "1" ]]; then
-  SLICES=()
   for arch in arm64 x86_64; do
-    triple="${arch}-apple-macosx14.0"
-    swift build -c "$CONFIG" --triple "$triple"
-    SLICES+=("$(swift build -c "$CONFIG" --triple "$triple" --show-bin-path)/Tickless")
+    swift build -c "$CONFIG" --triple "${arch}-apple-macosx14.0"
   done
-  lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/Tickless"
+  for product in "${PRODUCTS[@]}"; do
+    SLICES=()
+    for arch in arm64 x86_64; do
+      SLICES+=("$(swift build -c "$CONFIG" --triple "${arch}-apple-macosx14.0" --show-bin-path)/$product")
+    done
+    lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/$product"
+  done
 else
   swift build -c "$CONFIG"
-  cp "$(swift build -c "$CONFIG" --show-bin-path)/Tickless" "$APP/Contents/MacOS/Tickless"
+  for product in "${PRODUCTS[@]}"; do
+    cp "$(swift build -c "$CONFIG" --show-bin-path)/$product" "$APP/Contents/MacOS/$product"
+  done
 fi
-strip -x "$APP/Contents/MacOS/Tickless"
+for product in "${PRODUCTS[@]}"; do
+  strip -x "$APP/Contents/MacOS/$product"
+done
 
 # Icon: draw once at 1024 px, then let the system tools make the sizes.
 ICONSET="build/Tickless.iconset"
@@ -68,11 +77,16 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# The helper is signed first: the app's own signature seals everything inside the bundle.
+MCP="$APP/Contents/MacOS/tickless-mcp"
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
   # A Developer ID build: hardened runtime and a timestamp, which notarization requires.
   codesign --force --options runtime --timestamp \
+    --identifier app.tickless.Tickless.mcp --sign "$SIGN_IDENTITY" "$MCP"
+  codesign --force --options runtime --timestamp \
     --entitlements scripts/Tickless.entitlements --sign "$SIGN_IDENTITY" "$APP"
 else
+  codesign --force --sign - --identifier app.tickless.Tickless.mcp "$MCP"
   codesign --force --sign - --requirements '=designated => identifier "app.tickless.Tickless"' "$APP"
 fi
 echo "Built $APP"

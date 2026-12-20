@@ -10,6 +10,16 @@ let package = Package(
             name: "TicklessCore",
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
+        // The Model Context Protocol server: the protocol and its tools, with no process around them.
+        .target(
+            name: "TicklessMCP",
+            dependencies: ["TicklessCore"]
+        ),
+        // The program an AI assistant starts. It ships inside the app bundle.
+        .executableTarget(
+            name: "tickless-mcp",
+            dependencies: ["TicklessCore", "TicklessMCP"]
+        ),
         // The macOS app: capture (Accessibility, AppleScript, idle) and SwiftUI views.
         .executableTarget(
             name: "Tickless",
@@ -18,6 +28,10 @@ let package = Package(
         .testTarget(
             name: "TicklessCoreTests",
             dependencies: ["TicklessCore"]
+        ),
+        .testTarget(
+            name: "TicklessMCPTests",
+            dependencies: ["TicklessCore", "TicklessMCP"]
         ),
     ]
 )

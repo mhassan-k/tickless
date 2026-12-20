@@ -347,3 +347,177 @@ private func sample(_ t: Double, _ app: String, title: String = "", url: String 
         #expect(pattern.busiestHour == 10)
     }
 }
+
+@Suite struct SummaryInputTests {
+    private func activity(_ id: Int64, _ start: Double, _ minutes: Double, _ app: String, title: String = "",
+                          url: String = "", path: String = "", project: Int64? = nil) -> Activity {
+        Activity(id: id, start: start, end: start + minutes * 60, bundleID: "test." + app, app: app,
+                 title: title, url: url, path: path, projectID: project, manual: false)
+    }
+
+    private var tree: ProjectTree {
+        ProjectTree([
+            Project(id: 1, parentID: nil, name: "Work", colorIndex: 0, productivity: 0.5, hourlyRate: 0, sort: 1),
+            Project(id: 2, parentID: 1, name: "Development", colorIndex: 1, productivity: 0.9, hourlyRate: 0, sort: 2),
+        ])
+    }
+
+    @Test func groupsRowsAndCutsAddressesAndPaths() {
+        let h = 3600.0
+        let input = SummaryInput.build(
+            activities: [
+                activity(1, day + 9 * h, 50, "Safari", title: "Pull request 42", url: "https://github.com/acme/app/pull/42?token=secret", project: 2),
+                activity(2, day + 10 * h, 25, "Safari", title: "Issue 7", url: "https://github.com/acme/app/issues/7", project: 2),
+                activity(3, day + 11 * h, 30, "Xcode", path: "/Users/someone/private/Tracker.swift", project: 2),
+                activity(4, day + 12 * h, 0.5, "Finder", title: "Downloads"),
+                activity(5, day + 13 * h, 10, "Notes", title: "Line one\nLine two"),
+            ],
+            entries: [TimeEntry(id: 1, start: day + 14 * h, end: day + 14.5 * h, projectID: 2, title: "Standup",
+                                notes: "private note", billing: .billable)],
+            tree: tree, from: day, to: day + 24 * h, calendar: utc())
+
+        #expect(input.total == 145.5 * 60)
+        #expect(!input.isEmpty)
+        // Both GitHub tabs fold into one row for the site.
+        #expect(input.rows.first == SummaryInput.Row(seconds: 75 * 60, project: "Development", app: "Safari", what: "github.com"))
+        #expect(input.rows.map(\.what) == ["github.com", "Standup", "Tracker.swift", "Line one\nLine two"])
+        #expect(input.otherSeconds == 30)
+        #expect(input.byProject.first?.project == "Work ▸ Development")
+        let development = input.byProject.first?.seconds ?? 0
+        #expect(abs(development - 8100) < 0.001, "off by \(development - 8100)")
+
+        let text = input.text
+        #expect(text.hasPrefix("Period: Tuesday 10 March 2026\nTracked: 2h 25m\n\nBy project\n2h 15m  Work ▸ Development"))
+        #expect(text.contains("75 | Development | Safari | github.com"))
+        #expect(text.contains("30 | Development | Time entry | Standup"))
+        #expect(text.contains("30 | Development | Xcode | Tracker.swift"))
+        #expect(text.contains("| Notes | Line one Line two"))
+        // Nothing beyond the site, the file name and the entry's title leaves the table.
+        for secret in ["secret", "pull/42", "/Users/someone", "private note", "Pull request", "Downloads"] {
+            #expect(!text.contains(secret), "\(secret) should not be in the table")
+        }
+    }
+
+    @Test func keepsTheLongestRowsAndCountsTheRest() {
+        let activities = (0..<10).map { i in
+            activity(Int64(i), day + Double(i) * 3600, Double(10 + i), "App\(i)", title: "Doc \(i)")
+        }
+        let input = SummaryInput.build(activities: activities, entries: [], tree: tree, from: day, to: day + 86400,
+                                       calendar: utc(), limit: 3)
+        #expect(input.rows.map(\.app) == ["App9", "App8", "App7"])
+        #expect(input.otherSeconds == (10 + 11 + 12 + 13 + 14 + 15 + 16) * 60)
+        #expect(input.text.hasSuffix("91 | other short activity"))
+    }
+
+    @Test func aRangeOfDaysNamesBothEndsAndAnEmptyOneSaysSo() {
+        let week = SummaryInput.build(activities: [], entries: [], tree: tree, from: day, to: day + 7 * 86400, calendar: utc())
+        #expect(week.isEmpty)
+        #expect(week.text.hasPrefix("Period: Tuesday 10 March 2026 to Monday 16 March 2026\nTracked: 0s"))
+        #expect(SummaryInput.oneLine(String(repeating: "x", count: 200)).count == 120)
+        #expect(SummaryInput.subject(of: activity(1, day, 1, "Preview")) == "")
+    }
+
+    @Test func summariesAreStoredPerPeriod() throws {
+        let store = try DataStore.inMemory()
+        #expect(store.summary(from: day, to: day + 86400) == nil)
+        let written = StoredSummary(text: "Mostly development.", engine: "claude", model: "claude-opus-5-5", createdAt: day + 100)
+        store.saveSummary(written, from: day, to: day + 86400)
+        #expect(store.summary(from: day, to: day + 86400) == written)
+        #expect(store.summary(from: day, to: day + 2 * 86400) == nil)
+        store.setSetting(StoredSummary.key(from: day, to: day + 86400), "not json")
+        #expect(store.summary(from: day, to: day + 86400) == nil)
+    }
+}
+
+@Suite struct ClaudeMessagesTests {
+    private func body(_ model: ClaudeModel) -> [String: Any] {
+        let data = ClaudeMessages.requestBody(model: model, instructions: "Be brief.", table: "Tracked: 1h")
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    @Test func theRequestCarriesOnlyWhatTheAPIAccepts() {
+        let request = body(.opus)
+        #expect(request["model"] as? String == "claude-opus-5-5")
+        #expect(request["max_tokens"] as? Int == 16000)
+        #expect(request["system"] as? String == "Be brief.")
+        let messages = request["messages"] as? [[String: Any]]
+        #expect(messages?.count == 1)
+        #expect(messages?.first?["role"] as? String == "user")
+        #expect(messages?.first?["content"] as? String == "Tracked: 1h")
+        #expect((request["output_config"] as? [String: Any])?["effort"] as? String == "low")
+        #expect(request["fallbacks"] as? String == "default")
+        // This API version rejects sampling settings, and thinking cannot be configured on Opus 5.5.
+        for refused in ["temperature", "top_p", "top_k", "thinking"] { #expect(request[refused] == nil) }
+        #expect(Set(request.keys) == ["model", "max_tokens", "system", "messages", "output_config", "fallbacks"])
+    }
+
+    @Test func fallbacksAreOnlyAskedForWhereTheyExist() {
+        #expect(ClaudeModel.standard == .opus)
+        #expect(body(.sonnet)["fallbacks"] as? String == "default")
+        #expect(body(.haiku)["fallbacks"] == nil)
+        #expect(ClaudeMessages.headers(model: .opus)["anthropic-beta"] == "server-side-fallback-2026-07-01")
+        #expect(ClaudeMessages.headers(model: .haiku)["anthropic-beta"] == nil)
+        #expect(ClaudeMessages.headers(model: .haiku)["anthropic-version"] == "2026-10-21")
+        #expect(ClaudeMessages.endpoint.absoluteString == "https://api.anthropic.com/v1/messages")
+        #expect(ClaudeModel.allCases.map(\.label).count == 3)
+        #expect(SummaryEngineKind.allCases.map(\.label).count == 3)
+    }
+
+    private func parse(_ status: Int, _ json: String) -> Result<String, SummaryFailure> {
+        ClaudeMessages.parse(status: status, data: Data(json.utf8))
+    }
+
+    @Test func readsTheTextBlocksOfAReply() {
+        let reply = parse(200, #"{"stop_reason":"end_turn","content":[{"type":"thinking","thinking":""},{"type":"text","text":" Mostly development. "},{"type":"text","text":"Then mail."}]}"#)
+        #expect(reply == .success("Mostly development. \nThen mail."))
+    }
+
+    @Test func aDeclinedCutOffOrEmptyReplyIsAFailure() {
+        func message(_ json: String) -> String {
+            if case .failure(let failure) = parse(200, json) { return failure.message }
+            return ""
+        }
+        #expect(message(#"{"stop_reason":"refusal","content":[{"type":"text","text":"partial"}]}"#).contains("declined"))
+        #expect(message(#"{"stop_reason":"max_tokens","content":[{"type":"text","text":"partial"}]}"#).contains("cut off"))
+        #expect(message(#"{"stop_reason":"end_turn","content":[]}"#).contains("empty"))
+        #expect(message("<html>").contains("could not be read"))
+    }
+
+    @Test func httpErrorsBecomePlainSentences() {
+        func message(_ status: Int, _ json: String = "{}") -> String {
+            if case .failure(let failure) = parse(status, json) { return failure.description }
+            return ""
+        }
+        // The API's own wording for a bad key is left out: it can echo part of the key.
+        #expect(message(401, #"{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"#)
+            == "Claude did not accept the API key. Check it in Privacy & Settings.")
+        #expect(message(429, #"{"error":{"message":"Rate limited."}}"#).hasSuffix("\nRate limited."))
+        #expect(message(403).contains("not allowed"))
+        #expect(message(404).contains("does not know that model"))
+        #expect(message(413).contains("too long"))
+        #expect(message(529).contains("busy"))
+        #expect(message(418).contains("(418)"))
+    }
+}
+
+@Suite struct IntegrationSettingsTests {
+    @Test func connectionSnippetsQuoteThePath() {
+        #expect(MCPSettings.claudeCodeCommand(executable: "/Applications/Tickless.app/Contents/MacOS/tickless-mcp")
+            == "claude mcp add tickless -- /Applications/Tickless.app/Contents/MacOS/tickless-mcp")
+        #expect(MCPSettings.claudeCodeCommand(executable: "/Users/a b/it's/tickless-mcp")
+            == "claude mcp add tickless -- '/Users/a b/it'\\''s/tickless-mcp'")
+        let config = MCPSettings.claudeDesktopConfig(executable: "/Apps/My \"Tools\"/tickless-mcp")
+        let parsed = (try? JSONSerialization.jsonObject(with: Data(config.utf8))) as? [String: [String: [String: String]]]
+        #expect(parsed?["mcpServers"]?["tickless"]?["command"] == "/Apps/My \"Tools\"/tickless-mcp")
+        #expect(!config.contains("\\/"))
+    }
+
+    @Test func theDatabasePathCanBeOverridden() {
+        let url = DataStore.defaultURL
+        if let override = ProcessInfo.processInfo.environment["TICKLESS_DB"], !override.isEmpty {
+            #expect(url.path == override)
+        } else {
+            #expect(url.path.hasSuffix("/Tickless/tickless.sqlite"))
+        }
+    }
+}

@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tickless technical reference</title>
+<meta name="claude:search" content="Technical reference for Tickless, a time tracker for macOS. It lists every feature with its status and plan, and gives the design of each one: capture, storage schema, the MCP server and its tools, AI summaries, CSV import, the local API, calendar and task integrations, cloud sync, companion apps, team reports and the Windows client. A filterable feature table sits at the top, followed by an architecture diagram, specifications, the data model and a privacy matrix.">
+<style>
+/* Layout idea: a sticky contents rail on the left, one reading column on the right.
+   Ink on cool paper. The signal colour marks only what is live or what leaves the machine. */
+:root {
+  --ink: #14171a;
+  --paper: #f4f5f2;
+  --surface: #fcfcfb;
+  --sunken: #e9ebe7;
+  --hairline: #dcdfda;
+  --muted: #5b636b;
+  --signal: #cc3410;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #eceeea; --paper: #121416; --surface: #1b1e21; --sunken: #0d0f11;
+    --hairline: #2b3035; --muted: #9aa3ab; --signal: #ff6a3d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ink: #eceeea; --paper: #121416; --surface: #1b1e21; --sunken: #0d0f11;
+  --hairline: #2b3035; --muted: #9aa3ab; --signal: #ff6a3d;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 20px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.08; letter-spacing: -0.035em; }
+h2 { font-size: 1.55rem; line-height: 1.2; }
+h3 { font-size: 1.12rem; line-height: 1.3; margin-top: 30px; }
+h4 { font-size: 0.95rem; margin-top: 20px; letter-spacing: -0.005em; }
+p { margin: 10px 0 0; max-width: 68ch; }
+ul, ol { margin: 10px 0 0; padding-left: 20px; max-width: 68ch; }
+li { margin: 4px 0; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--sunken); padding: 1px 5px; border-radius: 4px; }
+pre { margin: 12px 0 0; padding: 14px 16px; background: var(--sunken); border: 1px solid var(--hairline); border-radius: 8px; overflow-x: auto; font: 0.8rem/1.55 var(--mono); }
+pre code { background: none; padding: 0; font-size: inherit; }
+
+.page { max-width: 1180px; margin: 0 auto; padding: 0 20px 80px; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 0 48px; }
+.rail { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 0 24px; }
+.rail .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: -0.03em; margin-bottom: 20px; }
+.rail .brand svg { width: 22px; height: 22px; }
+.rail nav { display: grid; gap: 1px; font-size: 0.88rem; }
+.rail a { text-decoration: none; color: var(--muted); padding: 4px 0 4px 12px; border-left: 2px solid transparent; }
+.rail a:hover { color: var(--ink); }
+.rail a.on { color: var(--ink); border-left-color: var(--ink); }
+.rail .group { margin-top: 14px; padding-left: 12px; }
+main { min-width: 0; padding-top: 28px; }
+section { padding: 44px 0 8px; border-top: 1px solid var(--hairline); margin-top: 44px; }
+section:first-of-type { border-top: 0; margin-top: 0; padding-top: 8px; }
+
+.label, .group { font: 500 0.68rem/1.3 var(--mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.1rem; color: var(--muted); margin-top: 14px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 20px; font: 0.76rem var(--mono); color: var(--muted); }
+
+.st { display: inline-flex; align-items: center; gap: 7px; font: 500 0.7rem/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--muted); }
+.st::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); flex: none; }
+.st.shipped { color: var(--ink); }
+.st.shipped::before { background: var(--signal); border-color: var(--signal); }
+.st.built { color: var(--ink); }
+.st.built::before { border-color: var(--ink); background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+.tag { display: inline-block; font: 600 0.64rem/1.2 var(--mono); letter-spacing: 0.09em; text-transform: uppercase; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--muted); white-space: nowrap; }
+.tag.pro, .tag.team { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 12px; align-items: center; }
+.chips .sep { width: 1px; height: 20px; background: var(--hairline); margin: 0 4px; }
+.chip { font: 500 0.82rem/1 var(--sans); height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.count { font: 0.76rem var(--mono); color: var(--muted); margin-left: 4px; }
+
+.scroll { overflow-x: auto; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); margin-top: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+tbody tr:last-child > * { border-bottom: 0; }
+thead th { font: 500 0.68rem var(--mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+tbody th { font-weight: 600; }
+td.n, th.n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.dim { color: var(--muted); }
+#index table { min-width: 720px; }
+#index td:first-child { font-weight: 600; }
+#index td:first-child a { text-decoration: none; }
+#index td:first-child a:hover { text-decoration: underline; }
+
+.spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); margin-top: 16px; }
+.spec div { padding: 12px 14px; border-right: 1px solid var(--hairline); display: grid; gap: 4px; align-content: start; }
+.spec div:last-child { border-right: 0; }
+.spec b { font: 500 0.68rem var(--mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.spec span { font-size: 0.9rem; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.note { border-left: 2px solid var(--signal); padding: 2px 0 2px 14px; margin-top: 16px; max-width: 68ch; font-size: 0.94rem; }
+.note b { font-weight: 600; }
+
+figure { margin: 20px 0 0; }
+figure svg { width: 100%; height: auto; display: block; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); }
+figcaption { font-size: 0.86rem; color: var(--muted); margin-top: 8px; max-width: 68ch; }
+svg text { font-family: var(--sans); fill: currentColor; }
+svg .box { fill: none; stroke: currentColor; stroke-width: 1.4; }
+svg .plan { stroke-dasharray: 5 4; opacity: 0.6; }
+svg .flow { stroke: currentColor; stroke-width: 1.4; fill: none; }
+svg .out { stroke: var(--signal); }
+svg .small { font-size: 11px; opacity: 0.7; }
+
+@media (max-width: 900px) {
+  .page { grid-template-columns: minmax(0, 1fr); padding: 0 16px 60px; }
+  .rail { position: static; max-height: none; padding: 20px 0 0; }
+  .rail nav { display: flex; overflow-x: auto; gap: 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+  .rail a { padding: 4px 0; border-left: 0; }
+  .rail a.on { box-shadow: 0 2px 0 var(--ink); }
+  .rail .group { display: none; }
+  .spec div { border-right: 0; border-bottom: 1px solid var(--hairline); }
+  .spec div:last-child { border-bottom: 0; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<aside class="rail">
+  <div class="brand">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="10"/><path d="M50 50L50 24A26 26 0 0 1 72.5 63Z" fill="var(--signal)"/></svg>
+    tickless
+  </div>
+  <nav aria-label="Contents">
+    <a href="#index">All features</a>
+    <a href="#architecture">Architecture</a>
+    <span class="group">In the app today</span>
+    <a href="#capture">Capture and recording</a>
+    <a href="#filing">Projects and rules</a>
+    <a href="#views">Timeline and reports</a>
+    <a href="#billing">Billing and export</a>
+    <span class="group">Built, not yet released</span>
+    <a href="#mcp">MCP integration</a>
+    <a href="#ai">AI summaries</a>
+    <span class="group">Planned</span>
+    <a href="#csv-import">CSV import</a>
+    <a href="#local-api">Local API and CLI</a>
+    <a href="#calendar">Calendar and tasks</a>
+    <a href="#sync">Cloud sync</a>
+    <a href="#companion">Web and mobile</a>
+    <a href="#team">Team reports</a>
+    <a href="#windows">Windows client</a>
+    <span class="group">Reference</span>
+    <a href="#data">Data model</a>
+    <a href="#privacy">What leaves the machine</a>
+    <a href="#releases">Releases</a>
+  </nav>
+</aside>
+
+<main>
+  <header>
+    <p class="label">Technical reference</p>
+    <h1 style="margin-top:10px">How every Tickless feature works.</h1>
+    <p class="lede">Tickless is a time tracker for macOS with no timer. This page covers each feature in the app, the two that are built and waiting for a release, and the ones on the roadmap. It has enough detail to build or review them.</p>
+    <div class="meta"><span>App 0.1.1</span><span>Schema version 1</span><span>Swift 5.10 package, macOS 14+</span><span>61 tests, 84.8% core coverage</span><span>Updated 20 December 2026</span></div>
+    <div class="legend">
+      <span class="st shipped">Shipped</span>
+      <span class="st built" id="legend-built">Built, not yet released</span>
+      <span class="st">Planned</span>
+      <span><span class="tag">Free</span> runs on your computer</span>
+      <span><span class="tag pro">Pro</span> needs a server</span>
+      <span><span class="tag team">Team</span> shared workspace</span>
+    </div>
+  </header>
+
+  <section id="index">
+    <p class="label">Index</p>
+    <h2>All features</h2>
+    <p>Filter by plan or by status. Each name links to its specification below.</p>
+    <div class="chips" role="group" aria-label="Filter features">
+      <button class="chip" data-f="plan" data-v="all" aria-pressed="true">All plans</button>
+      <button class="chip" data-f="plan" data-v="free" aria-pressed="false">Free</button>
+      <button class="chip" data-f="plan" data-v="pro" aria-pressed="false">Pro</button>
+      <button class="chip" data-f="plan" data-v="team" aria-pressed="false">Team</button>
+      <span class="sep"></span>
+      <button class="chip" data-f="status" data-v="all" aria-pressed="true">Any status</button>
+      <button class="chip" data-f="status" data-v="shipped" aria-pressed="false">Shipped</button>
+      <button class="chip" data-f="status" data-v="built" aria-pressed="false" id="chip-built">Built</button>
+      <button class="chip" data-f="status" data-v="planned" aria-pressed="false">Planned</button>
+      <span class="count" id="count" role="status"></span>
+    </div>
+    <div class="scroll">
+      <table id="features">
+        <thead><tr><th>Feature</th><th>What it does</th><th>Plan</th><th>Status</th><th>Release</th></tr></thead>
+        <tbody>
+          <tr data-plan="free" data-status="shipped"><td><a href="#capture">Automatic capture</a></td><td>Records the app, window, document and browser tab in front.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#capture">Idle, sleep and private windows</a></td><td>Stops the clock when you stop. Never records private windows.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#filing">Projects, rules and exclusions</a></td><td>Files activity under nested projects by keyword rules.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#views">Timeline and blocks</a></td><td>Draws the day and groups it into ready-made blocks.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#views">Activities and reports</a></td><td>Time by website, app, window, keyword, hour and weekday.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#billing">Time entries and billing</a></td><td>Entries with a billing status, a rate and rounding.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#billing">CSV export</a></td><td>Exports activities, entries and reports.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
+          <tr data-plan="free" data-status="built"><td><a href="#mcp">MCP server</a></td><td>Lets an AI assistant answer questions about your time.</td><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td class="n">0.3</td></tr>
+          <tr data-plan="free" data-status="built"><td><a href="#ai">AI summaries, on device or own key</a></td><td>Writes an account of a day or a week.</td><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td class="n">0.4</td></tr>
+          <tr data-plan="free" data-status="planned"><td><a href="#csv-import">CSV import</a></td><td>Brings history from other trackers.</td><td><span class="tag">Free</span></td><td><span class="st">Planned</span></td><td class="n">0.2</td></tr>
+          <tr data-plan="free" data-status="planned"><td><a href="#local-api">Local HTTP API and CLI</a></td><td>Scripts and other apps on the same machine read your time.</td><td><span class="tag">Free</span></td><td><span class="st">Planned</span></td><td class="n">0.3</td></tr>
+          <tr data-plan="free" data-status="planned"><td><a href="#calendar">Apple Calendar and Reminders</a></td><td>Meetings beside the timeline. One click makes an entry.</td><td><span class="tag">Free</span></td><td><span class="st">Planned</span></td><td class="n">0.4</td></tr>
+          <tr data-plan="free" data-status="planned"><td><a href="#calendar">Issue key detection</a></td><td>Groups time by the issue named in a title or address.</td><td><span class="tag">Free</span></td><td><span class="st">Planned</span></td><td class="n">0.4</td></tr>
+          <tr data-plan="pro" data-status="planned"><td><a href="#sync">Encrypted cloud sync</a></td><td>The same data on every device. The server cannot read it.</td><td><span class="tag pro">Pro</span></td><td><span class="st">Planned</span></td><td class="n">1.0</td></tr>
+          <tr data-plan="pro" data-status="planned"><td><a href="#ai">Hosted AI summaries</a></td><td>Summaries and a weekly digest with no key to manage.</td><td><span class="tag pro">Pro</span></td><td><span class="st">Planned</span></td><td class="n">1.0</td></tr>
+          <tr data-plan="pro" data-status="planned"><td><a href="#companion">Web companion</a></td><td>Timeline, entries and reports in a browser.</td><td><span class="tag pro">Pro</span></td><td><span class="st">Planned</span></td><td class="n">1.1</td></tr>
+          <tr data-plan="pro" data-status="planned"><td><a href="#companion">Mobile companion</a></td><td>Today's total and a quick "add a meeting" on a phone.</td><td><span class="tag pro">Pro</span></td><td><span class="st">Planned</span></td><td class="n">1.2</td></tr>
+          <tr data-plan="pro" data-status="planned"><td><a href="#calendar">Connected task tools</a></td><td>Linear, Jira and GitHub issue names, and Jira worklogs.</td><td><span class="tag pro">Pro</span></td><td><span class="st">Planned</span></td><td class="n">1.2</td></tr>
+          <tr data-plan="team" data-status="planned"><td><a href="#team">Team workspace and reports</a></td><td>Shared projects, submitted timesheets, approval, roles.</td><td><span class="tag team">Team</span></td><td><span class="st">Planned</span></td><td class="n">1.3</td></tr>
+          <tr data-plan="free" data-status="planned"><td><a href="#windows">Windows client</a></td><td>The same tracking, rules and reports on Windows 11.</td><td><span class="tag">Free</span></td><td><span class="st">Planned</span></td><td class="n">2.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <p class="label">Architecture</p>
+    <h2>One file on the Mac, and two ways out</h2>
+    <p>Everything Tickless knows lives in one SQLite file. The package has a core library with no UI, an app target, and a small MCP server. Data leaves the Mac only along the two orange paths, and each one is off until you turn it on.</p>
+    <figure>
+      <svg viewBox="0 0 900 440" role="img" aria-label="Capture feeds the recorder, which writes activity rows to a local SQLite file. The core library reads that file for the app and for the MCP server. The MCP server hands tool results to an AI assistant, and the summary engine may send a day table to the Claude API. Planned sync would send sealed records to a server.">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--signal)"/></marker>
+        </defs>
+        <rect x="16" y="16" width="548" height="408" rx="12" class="box" opacity="0.35"/>
+        <text x="30" y="38" font-size="11" opacity="0.7" letter-spacing="1">YOUR MAC</text>
+
+        <rect x="40" y="56" width="140" height="54" rx="8" class="box"/>
+        <text x="110" y="79" text-anchor="middle" font-size="13" font-weight="600">Capture</text>
+        <text x="110" y="96" text-anchor="middle" class="small">Accessibility, tabs, idle</text>
+        <rect x="215" y="56" width="140" height="54" rx="8" class="box"/>
+        <text x="285" y="79" text-anchor="middle" font-size="13" font-weight="600">Recorder</text>
+        <text x="285" y="96" text-anchor="middle" class="small">joins samples into rows</text>
+        <rect x="390" y="56" width="140" height="54" rx="8" class="box" stroke-width="2.2"/>
+        <text x="460" y="79" text-anchor="middle" font-size="13" font-weight="600">tickless.sqlite</text>
+        <text x="460" y="96" text-anchor="middle" class="small">WAL, 6 tables</text>
+        <line x1="180" y1="83" x2="213" y2="83" class="flow" marker-end="url(#ar)"/>
+        <line x1="355" y1="83" x2="388" y2="83" class="flow" marker-end="url(#ar)"/>
+
+        <rect x="390" y="156" width="140" height="54" rx="8" class="box"/>
+        <text x="460" y="179" text-anchor="middle" font-size="13" font-weight="600">TicklessCore</text>
+        <text x="460" y="196" text-anchor="middle" class="small">rules, timeline, reports</text>
+        <line x1="460" y1="112" x2="460" y2="154" class="flow" marker-start="url(#ar)" marker-end="url(#ar)"/>
+        <text x="468" y="137" class="small">read, write</text>
+        <rect x="215" y="156" width="140" height="54" rx="8" class="box"/>
+        <text x="285" y="179" text-anchor="middle" font-size="13" font-weight="600">Tickless app</text>
+        <text x="285" y="196" text-anchor="middle" class="small">SwiftUI, menu bar</text>
+        <line x1="388" y1="183" x2="357" y2="183" class="flow" marker-end="url(#ar)"/>
+
+        <rect x="390" y="256" width="140" height="54" rx="8" class="box"/>
+        <text x="460" y="279" text-anchor="middle" font-size="13" font-weight="600">tickless-mcp</text>
+        <text x="460" y="296" text-anchor="middle" class="small">8 tools over stdio</text>
+        <line x1="460" y1="212" x2="460" y2="254" class="flow" marker-end="url(#ar)"/>
+        <rect x="215" y="256" width="140" height="54" rx="8" class="box"/>
+        <text x="285" y="279" text-anchor="middle" font-size="13" font-weight="600">Summary engine</text>
+        <text x="285" y="296" text-anchor="middle" class="small">builds a day table</text>
+        <line x1="285" y1="212" x2="285" y2="254" class="flow" marker-end="url(#ar)"/>
+        <rect x="40" y="256" width="140" height="54" rx="8" class="box"/>
+        <text x="110" y="279" text-anchor="middle" font-size="13" font-weight="600">On-device model</text>
+        <text x="110" y="296" text-anchor="middle" class="small">Foundation Models</text>
+        <line x1="213" y1="283" x2="182" y2="283" class="flow" marker-end="url(#ar)"/>
+        <text x="197" y="273" text-anchor="middle" class="small">prompt</text>
+
+        <rect x="640" y="256" width="236" height="54" rx="8" class="box"/>
+        <text x="758" y="279" text-anchor="middle" font-size="13" font-weight="600">AI assistant</text>
+        <text x="758" y="296" text-anchor="middle" class="small">Claude Desktop, Claude Code</text>
+        <line x1="532" y1="283" x2="638" y2="283" class="flow out" marker-start="url(#ao)" marker-end="url(#ao)"/>
+        <text x="585" y="273" text-anchor="middle" class="small">JSON-RPC</text>
+
+        <rect x="640" y="356" width="236" height="54" rx="8" class="box"/>
+        <text x="758" y="379" text-anchor="middle" font-size="13" font-weight="600">Claude API</text>
+        <text x="758" y="396" text-anchor="middle" class="small">api.anthropic.com/v1/messages</text>
+        <polyline points="285,312 285,383 638,383" class="flow out" marker-end="url(#ao)"/>
+        <text x="300" y="375" class="small">HTTPS, your own key, only when you ask for a summary</text>
+
+        <rect x="640" y="56" width="236" height="54" rx="8" class="box plan"/>
+        <text x="758" y="79" text-anchor="middle" font-size="13" font-weight="600" opacity="0.7">Sync server</text>
+        <text x="758" y="96" text-anchor="middle" class="small">planned, stores sealed records</text>
+        <line x1="532" y1="83" x2="638" y2="83" class="flow plan" marker-end="url(#ar)"/>
+        <text x="585" y="73" text-anchor="middle" class="small">planned</text>
+      </svg>
+      <figcaption>Solid black arrows stay on the Mac. Orange arrows cross its edge. An assistant that calls the MCP server sends the tool results to its own provider, so that path counts as leaving the machine.</figcaption>
+    </figure>
+
+    <h3>Package layout</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Target</th><th>Kind</th><th>Depends on</th><th>Holds</th></tr></thead>
+      <tbody>
+        <tr><th><code>TicklessCore</code></th><td>Library</td><td>System SQLite</td><td>Storage, rules, recorder, timeline, insights, export, summary input, the Claude request and reply. No UI. Line coverage gate of 75%.</td></tr>
+        <tr><th><code>TicklessMCP</code></th><td>Library</td><td><code>TicklessCore</code></td><td>The MCP protocol handler and the eight tools. Pure Foundation, so it is tested without a process.</td></tr>
+        <tr><th><code>tickless-mcp</code></th><td>Executable</td><td><code>TicklessMCP</code></td><td>Reads JSON-RPC lines from standard input and writes replies to standard output. Ships inside the app bundle.</td></tr>
+        <tr><th><code>Tickless</code></th><td>Executable</td><td><code>TicklessCore</code></td><td>Capture, the tracker, summary engines and the SwiftUI views.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The package has no third-party dependencies.</p>
+  </section>
+
+  <section id="capture">
+    <div class="head"><h2>Capture and recording</h2><span class="tag">Free</span><span class="st shipped">Shipped</span></div>
+    <p>The tracker samples what is in front and the recorder turns the stream of samples into activity rows.</p>
+    <h3>What a sample holds</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Field</th><th>Source</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><th><code>bundleID</code>, <code>app</code></th><td>The frontmost application</td><td>Always present.</td></tr>
+        <tr><th><code>title</code></th><td>Accessibility</td><td>Tidied by <code>TitleCleaner</code> before it is stored.</td></tr>
+        <tr><th><code>url</code></th><td>AppleScript for Safari and Chrome-family browsers, Accessibility for others</td><td>macOS asks once per browser.</td></tr>
+        <tr><th><code>path</code></th><td>Accessibility, the window's document</td><td>Empty when the app exposes none.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>How samples become rows</h3>
+    <ul>
+      <li>A row's identity is <code>bundleID + title + url + path</code>. The same key on the next sample extends the row. A different key starts a new one.</li>
+      <li>Samples more than <code>10 s</code> apart are never joined. The Mac slept or capture stalled.</li>
+      <li>Rows never span midnight. The old row ends at midnight and a new one starts there.</li>
+      <li>A row shorter than <code>0.5 s</code> is deleted when it ends.</li>
+      <li>After <code>3 min</code> without keyboard or mouse (1 to 60, a setting), every row is trimmed back to the last input.</li>
+      <li>A video or a call that holds the display awake still counts, unless that setting is off.</li>
+      <li>Sleep, a locked screen, excluded apps and private browser windows close the current row and record nothing.</li>
+    </ul>
+    <h3>Title tidying</h3>
+    <p><code>TitleCleaner.clean</code> removes leading spinners, unsaved dots and unread counters such as <code>(3)</code>, and a trailing <code>- App</code> or <code>- App - Profile</code>. Without it one terminal task would split into dozens of rows.</p>
+  </section>
+
+  <section id="filing">
+    <div class="head"><h2>Projects and rules</h2><span class="tag">Free</span><span class="st shipped">Shipped</span></div>
+    <ul>
+      <li>Projects nest up to 16 deep. Each has a colour slot (0 to 7), a productivity rating (0 to 1) and an hourly rate. A rate of 0 inherits from the nearest ancestor.</li>
+      <li>A rule is a field and a keyword. Fields: <code>any</code>, <code>app</code>, <code>title</code>, <code>url</code>, <code>path</code>. The <code>app</code> field also matches the bundle identifier.</li>
+      <li>Matching is a substring test after folding case, accents and width. <code>café</code> matches <code>Cafe</code>.</li>
+      <li>Rules are tried in <code>sort</code> order. The first match wins.</li>
+      <li>An activity filed by hand has <code>manual = 1</code>. Rules never overwrite it.</li>
+      <li>Changing a rule re-files every activity that is not manual.</li>
+      <li>Exclusions are checked before anything is written. Kinds: app (name or bundle), website (host and its subdomains), keyword (in a title or address).</li>
+    </ul>
+  </section>
+
+  <section id="views">
+    <div class="head"><h2>Timeline and reports</h2><span class="tag">Free</span><span class="st shipped">Shipped</span></div>
+    <h3>Segments</h3>
+    <p><code>Timeline.segments</code> merges activities and time entries inside a range so no second is counted twice. Entries are clipped to the range and merged into a cover. Each activity is cut wherever the cover overlaps it. An entry always wins over the activity under it.</p>
+    <h3>Blocks</h3>
+    <p><code>Timeline.blocks</code> groups segments into runs that can become a time entry in one click.</p>
+    <div class="spec">
+      <div><b>New block when</b><span>the gap is over 5 min, or the project changes for 2 min or more</span></div>
+      <div><b>Absorbed</b><span>detours shorter than 2 min</span></div>
+      <div><b>Block carries</b><span>active seconds, top apps, top titles, its activity ids</span></div>
+    </div>
+    <h3>Breakdown and patterns</h3>
+    <ul>
+      <li><code>Breakdown.build</code> groups a period four ways: apps, websites, windows or documents, and keywords. A browser tab counts under its website and not as a window. Each list keeps the top 60 rows.</li>
+      <li>Keywords come from the title, the host and the last two path parts. Stop words, numbers and words under 2 or over 32 letters are dropped.</li>
+      <li><code>DayPattern.build</code> fills 24 hour buckets and 7 weekday buckets, split by top-level project. A segment that crosses an hour is divided at the hour.</li>
+      <li>The productivity score is the time-weighted mean of project ratings over assigned time.</li>
+    </ul>
+  </section>
+
+  <section id="billing">
+    <div class="head"><h2>Billing and export</h2><span class="tag">Free</span><span class="st shipped">Shipped</span></div>
+    <ul>
+      <li>A time entry has a start, an end, a project, a title, notes and a billing status: <code>undetermined</code>, <code>not_billable</code>, <code>billable</code>, <code>billed</code>, <code>paid</code>.</li>
+      <li>Billed hours are the duration rounded to a chosen increment. The amount is billed hours times the effective rate.</li>
+      <li>Three CSV exports: activities, entries and the report. Times are ISO 8601 with a UTC offset. Lines end in CRLF.</li>
+      <li>A field that starts with <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, tab or return gets a leading apostrophe, so a spreadsheet cannot run a window title as a formula.</li>
+    </ul>
+  </section>
+
+  <section id="mcp">
+    <div class="head"><h2>MCP integration</h2><span class="tag">Free</span><span class="st built">Built</span></div>
+    <p>A Model Context Protocol server that lets an AI assistant read your tracked time and answer questions such as "what did I work on this week?". It runs only when the assistant starts it, and it answers only after you turn it on in Tickless.</p>
+    <div class="spec">
+      <div><b>Binary</b><span><code>Tickless.app/Contents/MacOS/tickless-mcp</code></span></div>
+      <div><b>Transport</b><span>stdio, one JSON-RPC 2.0 message per line</span></div>
+      <div><b>Protocol</b><span><code>2025-06-18</code>, also <code>2025-03-26</code> and <code>2024-11-05</code></span></div>
+      <div><b>Network</b><span>None. It opens no socket.</span></div>
+    </div>
+
+    <h3>Lifecycle</h3>
+    <ol>
+      <li>The assistant launches the binary and sends <code>initialize</code>. The server answers with its name, version and the <code>tools</code> capability. It echoes the client's protocol version when it supports it.</li>
+      <li>The assistant sends <code>notifications/initialized</code>, then <code>tools/list</code>.</li>
+      <li>Each question becomes one or more <code>tools/call</code> requests.</li>
+      <li>The server opens the same SQLite file as the app. WAL mode lets it read while the app writes.</li>
+      <li>After a write, the server posts the distributed notification <code>app.tickless.dataChanged</code>. The app reloads when it hears it.</li>
+    </ol>
+
+    <h3>Tools</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Tool</th><th>Arguments</th><th>Returns</th><th>Writes</th></tr></thead>
+      <tbody>
+        <tr><th><code>get_summary</code></th><td><code>from?</code>, <code>to?</code>, <code>group_by?</code> = <code>project</code> | <code>app</code> | <code>day</code></td><td>Total time and one row per group with seconds, a readable duration and its share.</td><td class="dim">No</td></tr>
+        <tr><th><code>list_activities</code></th><td><code>from?</code>, <code>to?</code>, <code>project?</code>, <code>limit?</code> (200, max 1000)</td><td>Activity rows in time order, and whether the list was cut.</td><td class="dim">No</td></tr>
+        <tr><th><code>search_activities</code></th><td><code>query</code>, <code>from?</code>, <code>to?</code>, <code>limit?</code> (50)</td><td>Rows whose app, title, address or path contains the query, and their total time. Defaults to the last 30 days.</td><td class="dim">No</td></tr>
+        <tr><th><code>what_was_i_doing</code></th><td><code>at?</code> (now)</td><td>The entry or activity that covers that moment, or the nearest one within 5 minutes.</td><td class="dim">No</td></tr>
+        <tr><th><code>list_projects</code></th><td>None</td><td>Every project with its path, parent, rate and productivity rating.</td><td class="dim">No</td></tr>
+        <tr><th><code>list_time_entries</code></th><td><code>from?</code>, <code>to?</code>, <code>billing?</code></td><td>Entries with hours, rate and amount, and the totals.</td><td class="dim">No</td></tr>
+        <tr><th><code>create_time_entry</code></th><td><code>start</code>, <code>end</code>, <code>title</code>, <code>project?</code>, <code>notes?</code>, <code>billing?</code></td><td>The new entry's id.</td><td>Yes</td></tr>
+        <tr><th><code>assign_project</code></th><td><code>activity_ids</code>, <code>project</code> (a name, or <code>null</code> to unfile)</td><td>How many activities changed. They are marked manual.</td><td>Yes</td></tr>
+      </tbody>
+    </table></div>
+
+    <h4>Dates</h4>
+    <p>Every date argument takes <code>today</code>, <code>yesterday</code>, <code>now</code>, a local date such as <code>2026-12-20</code>, or an ISO 8601 time with an offset. A <code>to</code> given as a date runs to the end of that day. With no dates, a tool covers today.</p>
+    <h4>Projects by name</h4>
+    <p>A <code>project</code> argument matches a project's name or its full path, ignoring case and accents. An exact match wins. If several projects match and none is exact, the tool returns an error that lists them.</p>
+
+    <h3>Switches</h3>
+    <p>Three settings in Privacy &amp; Settings control the server. They live in the <code>settings</code> table, so the server reads them on every call.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Setting key</th><th>Default</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><th><code>mcp.enabled</code></th><td>Off</td><td>While off, every tool call returns an error that says where to turn it on. No data is returned.</td></tr>
+        <tr><th><code>mcp.allowWrites</code></th><td>Off</td><td>While off, the two writing tools are not listed and refuse to run.</td></tr>
+        <tr><th><code>mcp.hideDetails</code></th><td>Off</td><td>While on, titles, addresses and paths are returned empty. Search matches app names only.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Connecting an assistant</h3>
+    <p>Claude Code, in a terminal:</p>
+    <pre><code>claude mcp add tickless -- /Applications/Tickless.app/Contents/MacOS/tickless-mcp</code></pre>
+    <p>Claude Desktop, in <code>claude_desktop_config.json</code>:</p>
+    <pre><code>{
+  "mcpServers": {
+    "tickless": {
+      "command": "/Applications/Tickless.app/Contents/MacOS/tickless-mcp"
+    }
+  }
+}</code></pre>
+    <p>Settings has a button that copies each of these with the app's real path.</p>
+
+    <h3>A call on the wire</h3>
+    <pre><code>→ {"jsonrpc":"2.0","id":3,"method":"tools/call",
+   "params":{"name":"get_summary","arguments":{"from":"2026-12-14","to":"2026-12-20","group_by":"project"}}}
+
+← {"jsonrpc":"2.0","id":3,"result":{"isError":false,"content":[{"type":"text","text":
+   "{\"from\":\"2026-12-14T00:00:00+02:00\",\"to\":\"2026-12-21T00:00:00+02:00\",
+     \"total\":\"31h 12m\",\"total_seconds\":112320,
+     \"groups\":[{\"name\":\"Work ▸ Development\",\"seconds\":70200,\"duration\":\"19h 30m\",\"share\":0.63}, …]}"}]}}</code></pre>
+
+    <h3>Errors</h3>
+    <ul>
+      <li>A protocol fault returns a JSON-RPC error: <code>-32700</code> for a line that is not JSON, <code>-32600</code> for a message with no method, <code>-32601</code> for an unknown method, <code>-32602</code> for an unknown tool.</li>
+      <li>A tool that cannot do what was asked returns a normal result with <code>isError: true</code> and a sentence the assistant can act on.</li>
+      <li>If Tickless has never run, there is no database. The server says so and creates nothing.</li>
+    </ul>
+    <h3>What was checked</h3>
+    <ul>
+      <li>27 unit tests cover the protocol, the switches, every tool, date parsing and project lookup.</li>
+      <li>The built program was driven over stdio against a temporary database: off, on, read only, then with writes.</li>
+      <li>The app bundle was built with the server inside, and its code signature verifies.</li>
+      <li>It has not yet been connected to Claude Desktop or Claude Code on a real install.</li>
+    </ul>
+    <p class="note"><b>Privacy.</b> The server itself sends nothing anywhere. The assistant that calls it does send the tool results to its provider. Exclusions apply at capture, so excluded apps and sites are never in the database to begin with.</p>
+  </section>
+
+  <section id="ai">
+    <div class="head"><h2>AI summaries</h2><span class="tag">Free</span><span class="st built">Built</span></div>
+    <p>A short written account of a day or a week, made from tracked time. It is off by default. Nothing is sent until you choose an engine and press the button.</p>
+
+    <h3>Engines</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Engine</th><th>Plan</th><th>Status</th><th>How it runs</th><th>Leaves the Mac</th></tr></thead>
+      <tbody>
+        <tr><th>On this Mac</th><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td>Apple's on-device model through the Foundation Models framework. Needs macOS 26 and Apple Intelligence.</td><td>Nothing</td></tr>
+        <tr><th>Claude, your own key</th><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td>The app calls the Claude Messages API directly. The key is stored in the Keychain.</td><td>The day table</td></tr>
+        <tr><th>Hosted by Tickless</th><td><span class="tag pro">Pro</span></td><td><span class="st">Planned</span></td><td>A server function checks the plan, applies a daily limit and calls the API. No key needed.</td><td>The day table</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Pipeline</h3>
+    <ol>
+      <li><code>SummaryInput.build</code> in the core takes the activities and entries of the range and produces a compact table. It is pure, so it is unit tested.</li>
+      <li>Rows are grouped by project, app and tidied title or site. Addresses are cut to the host. File paths are cut to the file name. Rows under one minute are folded into "other".</li>
+      <li>The table keeps the 60 longest rows, plus the totals by project. The on-device model reads less at once, so it gets 24 rows.</li>
+      <li>The chosen engine receives fixed instructions and the table. It returns plain text.</li>
+      <li>The result is cached in the <code>settings</code> table under <code>summary.&lt;from&gt;.&lt;to&gt;</code> with the engine, the model and the time.</li>
+    </ol>
+    <h4>The table an engine receives</h4>
+    <pre><code>Period: Sunday 20 December 2026
+Tracked: 6h 24m
+
+By project
+4h 24m  Work ▸ Development
+1h 15m  Work ▸ Design
+45m  Unassigned
+
+Detail (minutes | project | app | what)
+85 | Development | Xcode | Tracker.swift
+75 | Design | Figma | Pricing page
+70 | Development | Safari | github.com
+30 | Development | Time entry | Standup
+…
+12 | other short activity</code></pre>
+    <p>The "See what will be sent" button in the app shows this exact text for the range on screen.</p>
+
+    <h3>The Claude request</h3>
+    <div class="spec">
+      <div><b>Endpoint</b><span><code>POST api.anthropic.com/v1/messages</code></span></div>
+      <div><b>Version header</b><span><code>anthropic-version: 2026-10-21</code></span></div>
+      <div><b>Default model</b><span><code>claude-opus-5-5</code>. Sonnet 5.5 and Haiku 5.5 can be picked in Settings.</span></div>
+      <div><b>Effort</b><span><code>output_config.effort: "low"</code></span></div>
+    </div>
+    <pre><code>{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "system": "You write a short, factual account of someone's working day …",
+  "messages": [{ "role": "user", "content": "&lt;the table above&gt;" }],
+  "output_config": { "effort": "low" },
+  "fallbacks": "default"
+}</code></pre>
+    <ul>
+      <li>No sampling parameters are sent. This API version rejects them.</li>
+      <li><code>fallbacks: "default"</code> goes with the header <code>anthropic-beta: server-side-fallback-2026-07-01</code> on Opus 5.5 and Sonnet 5.5. It is left out for Haiku 5.5.</li>
+      <li>The app reads <code>stop_reason</code> before the text. A <code>refusal</code> or <code>max_tokens</code> stop shows a clear message and caches nothing.</li>
+      <li>HTTP errors are mapped to plain sentences: 401 a wrong key, 429 too many requests, 529 the service is busy.</li>
+      <li>The call uses an ephemeral <code>URLSession</code>, so it leaves no cache or cookies on disk.</li>
+      <li>The request body and the response parser live in the core and are unit tested. The network call lives in the app.</li>
+    </ul>
+
+    <h3>Settings and storage</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Where</th><th>Key</th><th>Holds</th></tr></thead>
+      <tbody>
+        <tr><th><code>settings</code> table</th><td><code>ai.engine</code></td><td><code>off</code>, <code>device</code> or <code>claude</code></td></tr>
+        <tr><th><code>settings</code> table</th><td><code>ai.model</code></td><td>The Claude model id</td></tr>
+        <tr><th><code>settings</code> table</th><td><code>summary.&lt;from&gt;.&lt;to&gt;</code></td><td>JSON: text, engine, model, created time</td></tr>
+        <tr><th>Keychain</th><td>service <code>app.tickless.Tickless</code>, account <code>anthropic-api-key</code></td><td>The API key. Never written to the database.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>What was checked</h3>
+    <ul>
+      <li>Unit tests cover the table, the request body, the headers and the reply parser.</li>
+      <li>The Reports card and the Settings switches were seen running in a debug build.</li>
+      <li>A live call to the Claude API has not been made. It needs a key, and only the owner should enter one.</li>
+      <li>The on-device engine compiles against the macOS 26 SDK. It has not been run on a Mac with Apple Intelligence.</li>
+    </ul>
+    <p class="note"><b>Privacy.</b> With every engine off, the app makes no network request. The on-device engine sends nothing. The Claude engine sends one table per press of the button, and you can read it first.</p>
+  </section>
+
+  <section id="csv-import">
+    <div class="head"><h2>CSV import</h2><span class="tag">Free</span><span class="st">Planned</span><span class="label">v0.2 · 2 weeks</span></div>
+    <p>Brings past time from another tracker, or from a spreadsheet, into Tickless as time entries.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Source</th><th>Detected by header</th><th>Maps to</th></tr></thead>
+      <tbody>
+        <tr><th>Toggl Track</th><td>Client, Project, Description, Start date, Start time, End date, End time, Billable</td><td>Client ▸ Project, title, start, end, billing</td></tr>
+        <tr><th>Clockify</th><td>Project, Client, Description, Start Date, Start Time, End Date, End Time, Billable</td><td>The same</td></tr>
+        <tr><th>Harvest</th><td>Date, Client, Project, Task, Notes, Hours, Billable?</td><td>Rows have no start time. They are placed from 09:00 and flagged.</td></tr>
+        <tr><th>Timing</th><td>Project, Title, Start Date, End Date, Notes</td><td>Project path, title, start, end, notes</td></tr>
+        <tr><th>Tickless</th><td>Its own entries export</td><td>A full round trip</td></tr>
+        <tr><th>Any CSV</th><td>Not detected</td><td>The user matches columns by hand</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>New core types: <code>CSVParser</code> (quoted fields, quoted line breaks, a byte order mark, comma or semicolon, decimal commas) and <code>ImportPlan</code> (a dry run with counts).</li>
+      <li>Rows become <code>entries</code>, never <code>activities</code>.</li>
+      <li>A row that matches an existing entry on start, end and title is skipped.</li>
+      <li>Each import gets a batch id in <code>entries.import_batch</code>. Undo deletes the batch.</li>
+      <li>Done when 5,000 rows import in under 5 seconds and a Tickless export imports back with no difference.</li>
+    </ul>
+  </section>
+
+  <section id="local-api">
+    <div class="head"><h2>Local API and CLI</h2><span class="tag">Free</span><span class="st">Planned</span><span class="label">v0.3 · 2 weeks</span></div>
+    <p>The same data as the MCP server, for scripts and other apps. Both reuse the tool logic in <code>TicklessMCP</code>.</p>
+    <h3>Command line tool</h3>
+    <pre><code>tickless today
+tickless report --from 2027-02-01 --to 2027-02-07 --by project --json
+tickless activities --date 2027-02-03 --search "invoice"
+tickless entry add --project "Client A" --start 14:00 --end 15:00 --title "Call"</code></pre>
+    <h3>HTTP API</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Method and path</th><th>Returns</th></tr></thead>
+      <tbody>
+        <tr><th class="n">GET /v1/status</th><td>Tracking or paused, and the current activity.</td></tr>
+        <tr><th class="n">GET /v1/activities?from=&amp;to=&amp;q=</th><td>Activities in a range.</td></tr>
+        <tr><th class="n">GET /v1/projects</th><td>The project tree.</td></tr>
+        <tr><th class="n">GET /v1/entries?from=&amp;to=</th><td>Time entries.</td></tr>
+        <tr><th class="n">GET /v1/reports/summary?from=&amp;to=&amp;by=</th><td>Totals by project, app or day.</td></tr>
+        <tr><th class="n">POST /v1/entries</th><td>Creates an entry.</td></tr>
+        <tr><th class="n">PATCH /v1/activities/{id}</th><td>Files an activity under a project.</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>Served by the app with <code>NWListener</code> on the loopback address only. Off by default.</li>
+      <li>Every request needs a bearer token. The token is random, kept in the Keychain and can be reset.</li>
+      <li>A request with a browser <code>Origin</code> header gets <code>403</code>. The <code>Host</code> header must be <code>127.0.0.1</code> or <code>localhost</code>. This stops a web page from reaching the API.</li>
+      <li>Read only until a second switch allows writes.</li>
+    </ul>
+  </section>
+
+  <section id="calendar">
+    <div class="head"><h2>Calendar and tasks</h2><span class="tag">Free</span><span class="tag pro">Pro</span><span class="st">Planned</span><span class="label">v0.4 and v1.2 · 7 weeks</span></div>
+    <h3>Apple Calendar and Reminders, free and local</h3>
+    <ul>
+      <li>Reads events with EventKit. That covers every account added to Calendar on the Mac, including Google and Exchange.</li>
+      <li>Needs <code>NSCalendarsFullAccessUsageDescription</code> and <code>NSRemindersFullAccessUsageDescription</code> in the Info.plist, and the calendar and reminders entitlements under the hardened runtime.</li>
+      <li>Events appear as a lane above the timeline. A click fills an entry draft with the title, start and end.</li>
+      <li>An event that overlaps a gap in tracking is offered as a dashed block.</li>
+      <li>Rules gain two fields: calendar name and event title.</li>
+      <li><code>entries.external_ref</code> holds the event identifier, so an event is never added twice.</li>
+      <li>Declined, all-day and free events are skipped.</li>
+    </ul>
+    <h3>Issue keys, free and local</h3>
+    <p>A pure function in <code>Matching.swift</code> finds keys such as <code>ENG-123</code> in a title, or <code>github.com/acme/app/issues/45</code> in an address. Activities with the same key are grouped in a new Issues tab.</p>
+    <h3>Connected task tools, Pro</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Tool</th><th>Reads</th><th>Writes</th></tr></thead>
+      <tbody>
+        <tr><th>Linear</th><td>Issue title, project, status</td><td class="dim">Nothing</td></tr>
+        <tr><th>Jira</th><td>Issue title, project, status</td><td>A worklog from a time entry</td></tr>
+        <tr><th>GitHub</th><td>Issue and pull request titles</td><td class="dim">Nothing</td></tr>
+      </tbody>
+    </table></div>
+    <p>These need an account because Tickless registers the OAuth app and a server function exchanges the tokens. One adapter per tool sits behind a shared protocol.</p>
+  </section>
+
+  <section id="sync">
+    <div class="head"><h2>Cloud sync</h2><span class="tag pro">Pro</span><span class="st">Planned</span><span class="label">v1.0 · 6 weeks after schema 2</span></div>
+    <p>The same projects, rules, activities and entries on every device. Records are sealed on the device, so the server stores them without being able to read them.</p>
+    <h3>Keys</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Key</th><th>Made</th><th>Kept</th><th>Used for</th></tr></thead>
+      <tbody>
+        <tr><th>Data key</th><td>Random 256 bits, on the first device</td><td>Keychain. Never leaves a device unwrapped.</td><td>Sealing every record with AES-256-GCM</td></tr>
+        <tr><th>Device key pair</th><td>P-256, on each device</td><td>Private half in the Keychain. Public half on the server.</td><td>Receiving the data key from an approved device</td></tr>
+        <tr><th>Recovery key</th><td>Random 32 bytes, shown once as text</td><td>By the user</td><td>A second wrapped copy of the data key</td></tr>
+      </tbody>
+    </table></div>
+    <p>AES-GCM and P-256 were chosen because CryptoKit, the browser's WebCrypto and Windows CNG all support them.</p>
+    <h3>Protocol</h3>
+    <ul>
+      <li>One change is one sealed record: kind, <code>uid</code>, clock value, sealed body.</li>
+      <li><strong>Push:</strong> local rows with <code>updated_at</code> newer than the last push, 500 at a time.</li>
+      <li><strong>Pull:</strong> changes after the stored cursor, applied in one transaction.</li>
+      <li><strong>When:</strong> on launch, on wake, every 5 minutes while active, and 30 seconds after a local edit.</li>
+      <li><strong>First sync:</strong> a sealed snapshot, then changes. A device rebuilds the snapshot monthly.</li>
+    </ul>
+    <h3>Conflicts</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Record</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><th>Activities</th><td>Only the recording device may change the times. Any device may change the project. The later project change wins.</td></tr>
+        <tr><th>Projects, rules, entries, exclusions</th><td>The later change wins, by hybrid logical clock. The device id breaks a tie.</td></tr>
+        <tr><th>Deletes</th><td>A tombstone beats an older edit. A newer edit brings the row back.</td></tr>
+        <tr><th>Two devices active at once</th><td>One lane per device. Totals use the union. Where lanes overlap, the device with the most recent input owns the minute.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Server tables</h3>
+    <pre><code>accounts(id, email, plan, plan_status, trial_ends_at)
+devices(id, account_id, name, platform, public_key, wrapped_data_key, approved_at)
+changes(seq BIGSERIAL, account_id, device_id, kind, uid, clock, ciphertext)
+snapshots(account_id, upto_seq, ciphertext_url)</code></pre>
+    <p class="note"><b>The cost of this design.</b> A user who loses every device and the recovery key cannot open the synced copy. Local data is never touched.</p>
+  </section>
+
+  <section id="companion">
+    <div class="head"><h2>Web and mobile companion</h2><span class="tag pro">Pro</span><span class="st">Planned</span><span class="label">v1.1 and v1.2 · 9 weeks</span></div>
+    <ul>
+      <li>A static single page app. The server puts no user data in the page.</li>
+      <li>The browser is approved like any device. Its key is a non-extractable WebCrypto key in IndexedDB.</li>
+      <li>Records are opened in the browser and reports are computed there.</li>
+      <li>Screens: today and timeline (read only for activities), time entries (full editing), reports, projects (read only at first), export, account.</li>
+      <li>A strict content security policy. No third-party scripts on the app domain.</li>
+      <li>Mobile, step 1: the same app made installable, with an offline cache and a quick "add a meeting" screen. One codebase covers iPhone and Android.</li>
+      <li>Mobile, step 2, only if asked for: a native iPhone app. <code>TicklessCore</code> already builds for iOS.</li>
+    </ul>
+    <h3>One set of answers in three languages</h3>
+    <p>Swift on the Mac, TypeScript on the web and the Windows core must compute the same reports. A folder of JSON fixtures holds input rows and expected output for segments, blocks, rounding and title tidying. Every implementation must pass them.</p>
+  </section>
+
+  <section id="team">
+    <div class="head"><h2>Team reports</h2><span class="tag team">Team</span><span class="st">Planned</span><span class="label">v1.3 · 8 weeks</span></div>
+    <p>A shared workspace where each member submits time entries and an admin sees the totals.</p>
+    <ul>
+      <li>A member's activities stay in their own sealed vault. Only entries they submit reach the workspace.</li>
+      <li>A submitted entry holds a project, a start, an end, a title, notes and a billing status. It holds no window title, address or app name.</li>
+      <li>Workspace data is readable by the server, because the server builds the reports, exports and digests. The submit screen shows exactly what will be sent.</li>
+      <li>Reports are Postgres views: by project, by client, by member, billable share, budget used.</li>
+      <li>An approved week is locked. Every approval is written to an audit log.</li>
+    </ul>
+    <div class="scroll"><table>
+      <thead><tr><th>Role</th><th>Can do</th></tr></thead>
+      <tbody>
+        <tr><th>Owner</th><td>Everything, plus billing and deleting the workspace</td></tr>
+        <tr><th>Admin</th><td>Projects, rates, members, approvals, all reports</td></tr>
+        <tr><th>Manager</th><td>Reports and approvals for assigned projects</td></tr>
+        <tr><th>Member</th><td>Their own entries only</td></tr>
+      </tbody>
+    </table></div>
+    <pre><code>workspaces(id, name, owner_id, seats)
+members(workspace_id, account_id, role)
+ws_projects(id, workspace_id, parent_id, name, client, hourly_rate, budget_hours)
+ws_entries(id, workspace_id, account_id, ws_project_id, start, end, title, notes, billing, period_id)
+ws_periods(id, workspace_id, account_id, from_date, to_date, status, approved_by)</code></pre>
+  </section>
+
+  <section id="windows">
+    <div class="head"><h2>Windows client</h2><span class="tag">Free</span><span class="st">Planned</span><span class="label">v2.0 · 14 weeks</span></div>
+    <p>The same tracking on Windows 11. The app is free. Sync between a Mac and a PC needs Pro.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Captured</th><th>On the Mac today</th><th>On Windows</th></tr></thead>
+      <tbody>
+        <tr><th>App in front</th><td><code>NSWorkspace</code></td><td><code>SetWinEventHook</code> for foreground changes, then the process and its product name</td></tr>
+        <tr><th>Window title</th><td>Accessibility</td><td><code>GetWindowText</code>, plus a hook for title changes</td></tr>
+        <tr><th>Tab address</th><td>AppleScript</td><td>UI Automation on the address bar. A browser extension is the fallback.</td></tr>
+        <tr><th>Document path</th><td>Accessibility</td><td>Best effort from the title</td></tr>
+        <tr><th>Idle</th><td>Time since last input</td><td><code>GetLastInputInfo</code></td></tr>
+        <tr><th>Video or call</th><td>Display sleep assertions</td><td>System power requests</td></tr>
+        <tr><th>Sleep and lock</th><td>Workspace notifications</td><td>Session change and power broadcast messages</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Sharing the core</h3>
+    <p>A one week spike decides. Option A builds <code>TicklessCore</code> with Swift for Windows behind a C interface. Option B ports the core to C#. The spike runs the core's tests on a Windows runner. If they pass, choose A. Either way the JSON fixtures keep the versions equal. The shell is WinUI 3 with a tray icon, shipped as a signed MSIX.</p>
+  </section>
+
+  <section id="data">
+    <p class="label">Reference</p>
+    <h2>Data model</h2>
+    <h3>Schema version 1, in the app today</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Table</th><th>Columns</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><th><code>projects</code></th><td class="n">id, parent_id, name, color, productivity, hourly_rate, sort</td><td>Deleting a parent deletes its children.</td></tr>
+        <tr><th><code>rules</code></th><td class="n">id, project_id, field, keyword, sort</td><td>Deleted with their project.</td></tr>
+        <tr><th><code>activities</code></th><td class="n">id, start, end, bundle_id, app, title, url, path, project_id, manual</td><td>Indexed on start and on end. Times are Unix seconds.</td></tr>
+        <tr><th><code>entries</code></th><td class="n">id, start, end, project_id, title, notes, billing</td><td>Indexed on start.</td></tr>
+        <tr><th><code>exclusions</code></th><td class="n">id, kind, value</td><td>Kind is app, domain or keyword.</td></tr>
+        <tr><th><code>settings</code></th><td class="n">key, value</td><td>Text key and text value.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The file is at <code>~/Library/Application Support/Tickless/tickless.sqlite</code>. It runs in WAL mode with foreign keys on and a 2 second busy timeout. The environment variable <code>TICKLESS_DB</code> points the app and the MCP server at another file.</p>
+
+    <h3>Settings keys</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Key</th><th>Since</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><th><code>paused</code>, <code>idleMinutes</code>, <code>countMedia</code>, <code>openAtLogin</code></th><td class="n">0.1</td><td>Tracking settings</td></tr>
+        <tr><th><code>mcp.enabled</code>, <code>mcp.allowWrites</code>, <code>mcp.hideDetails</code></th><td class="n">unreleased</td><td>The MCP server's switches</td></tr>
+        <tr><th><code>ai.engine</code>, <code>ai.model</code></th><td class="n">unreleased</td><td>The summary engine and the Claude model</td></tr>
+        <tr><th><code>summary.&lt;from&gt;.&lt;to&gt;</code></th><td class="n">unreleased</td><td>A cached summary</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Schema version 2, planned for v0.2</h3>
+    <p>Added to <code>projects</code>, <code>rules</code>, <code>activities</code>, <code>entries</code> and <code>exclusions</code>, months before sync, so later features can assume stable identifiers.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Column</th><th>Type</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><th><code>uid</code></th><td class="n">TEXT NOT NULL UNIQUE</td><td>A UUID version 7. The row's identity on every device.</td></tr>
+        <tr><th><code>updated_at</code></th><td class="n">REAL NOT NULL</td><td>Time of the last change, from a hybrid logical clock.</td></tr>
+        <tr><th><code>deleted_at</code></th><td class="n">REAL</td><td>A tombstone. Purged after 90 days.</td></tr>
+        <tr><th><code>device_id</code></th><td class="n">TEXT NOT NULL</td><td>The device that created the row.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Also <code>entries.source</code>, <code>entries.import_batch</code>, <code>entries.external_ref</code>, a <code>devices</code> table and a <code>sync_state</code> table. The integer <code>id</code> stays the local primary key, so no view code changes. The file is copied to a backup before the migration runs.</p>
+  </section>
+
+  <section id="privacy">
+    <p class="label">Reference</p>
+    <h2>What leaves the machine</h2>
+    <p>One row per feature. "Nothing" means the feature opens no network connection.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Feature</th><th>Default</th><th>Leaves the machine</th><th>Goes to</th></tr></thead>
+      <tbody>
+        <tr><th>Tracking, rules, reports, export</th><td>On</td><td>Nothing</td><td class="dim">Nowhere</td></tr>
+        <tr><th>MCP server</th><td>Off</td><td>The results of the tools an assistant calls</td><td>That assistant's provider</td></tr>
+        <tr><th>AI summary, on this Mac</th><td>Off</td><td>Nothing</td><td class="dim">Nowhere</td></tr>
+        <tr><th>AI summary, your own key</th><td>Off</td><td>One day table per press</td><td>The Claude API</td></tr>
+        <tr><th>CSV import, local API, CLI</th><td class="dim">Planned</td><td>Nothing</td><td class="dim">Nowhere</td></tr>
+        <tr><th>Calendar, Reminders, issue keys</th><td class="dim">Planned</td><td>Nothing</td><td class="dim">Nowhere</td></tr>
+        <tr><th>Connected task tools</th><td class="dim">Planned, off</td><td>The issue keys you look up</td><td>That tool's API</td></tr>
+        <tr><th>Cloud sync</th><td class="dim">Planned, off</td><td>Sealed records, the account email, device names, record sizes</td><td>The Tickless sync server</td></tr>
+        <tr><th>Team workspace</th><td class="dim">Planned, off</td><td>The time entries a member submits</td><td>The Tickless server, readable there</td></tr>
+      </tbody>
+    </table></div>
+    <p>The app has no telemetry and no analytics.</p>
+  </section>
+
+  <section id="releases">
+    <p class="label">Reference</p>
+    <h2>Releases</h2>
+    <p>Dates after 0.1 are plans. They assume one developer working full time.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Release</th><th>Target</th><th>Contents</th><th>Plan</th></tr></thead>
+      <tbody>
+        <tr><th class="n">0.1</th><td>December 2026</td><td>The Mac app: capture, rules, timeline, reports, billing, export</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">0.2</th><td>January 2027</td><td>Schema version 2, CSV import</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">0.3</th><td>February 2027</td><td>MCP server, local API, command line tool</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">0.4</th><td>March 2027</td><td>Calendar and Reminders, issue keys, AI summaries on device or with your own key</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">1.0</th><td>June 2027</td><td>Accounts, billing, encrypted sync, hosted AI summaries</td><td><span class="tag pro">Pro</span></td></tr>
+        <tr><th class="n">1.1</th><td>August 2027</td><td>Web companion</td><td><span class="tag pro">Pro</span></td></tr>
+        <tr><th class="n">1.2</th><td>September 2027</td><td>Mobile companion, Linear, Jira and GitHub</td><td><span class="tag pro">Pro</span></td></tr>
+        <tr><th class="n">1.3</th><td>November 2027</td><td>Team workspace and reports</td><td><span class="tag team">Team</span></td></tr>
+        <tr><th class="n">2.0</th><td>March 2028</td><td>Windows client</td><td><span class="tag">Free</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</main>
+</div>
+
+<script>
+// Filter the feature table by plan and status.
+(function () {
+  const rows = [...document.querySelectorAll("#features tbody tr")];
+  const chips = [...document.querySelectorAll(".chip")];
+  const count = document.getElementById("count");
+  const state = { plan: "all", status: "all" };
+  function apply() {
+    let shown = 0;
+    rows.forEach((row) => {
+      const ok = (state.plan === "all" || row.dataset.plan === state.plan) &&
+                 (state.status === "all" || row.dataset.status === state.status);
+      row.hidden = !ok;
+      if (ok) shown += 1;
+    });
+    count.textContent = shown + " of " + rows.length;
+    chips.forEach((c) => c.setAttribute("aria-pressed", String(state[c.dataset.f] === c.dataset.v)));
+  }
+  chips.forEach((c) => c.addEventListener("click", () => { state[c.dataset.f] = c.dataset.v; apply(); }));
+  apply();
+})();
+
+// Mark the section in view in the contents rail.
+(function () {
+  const links = [...document.querySelectorAll(".rail nav a")];
+  const byId = new Map(links.map((a) => [a.getAttribute("href").slice(1), a]));
+  if (!("IntersectionObserver" in window)) return;
+  const seen = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      links.forEach((a) => a.classList.remove("on"));
+      const link = byId.get(e.target.id);
+      if (link) link.classList.add("on");
+    });
+  }, { rootMargin: "-10% 0px -80% 0px" });
+  document.querySelectorAll("main section[id]").forEach((s) => seen.observe(s));
+})();
+</script>
+</body>
+</html>

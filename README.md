@@ -105,6 +105,28 @@ Any row can be filed under a project, turned into a rule, or excluded for good.
 - Days of the week, once you look at seven days or more.
 - A productivity score weighted by your own project ratings.
 
+**It answers questions about your time.**
+
+- Tickless includes an MCP server. An assistant such as Claude can start it and answer "what did I work on this week?".
+- It is off until you switch it on under Privacy & Settings. It is read only until you allow changes.
+- A second switch hides window titles, addresses and file paths from assistants.
+- The server opens no network connection. What an assistant reads goes to that assistant's provider.
+
+To connect Claude Code, turn the server on and run:
+
+```bash
+claude mcp add tickless -- /Applications/Tickless.app/Contents/MacOS/tickless-mcp
+```
+
+Settings has a button that copies this command, and the block for Claude Desktop, with the right path.
+
+**It writes the summary for you.**
+
+- Reports can write a short account of a day or a week. This is off by default.
+- Choose the model built into macOS, and nothing leaves the Mac. This needs macOS 26 with Apple Intelligence.
+- Or choose Claude with your own API key. The key is kept in the macOS keychain.
+- "See what will be sent" shows the exact text first. Addresses are cut to the site name and file paths to the file name.
+
 ## Checks on every push
 
 | Check | What it does |
