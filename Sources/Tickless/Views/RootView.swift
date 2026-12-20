@@ -55,6 +55,10 @@ struct RootView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .navigationTitle(pane.label)
+        .onChange(of: model.pane, initial: true) { _, pane in model.noteScreenOpened(pane) }
+        .sheet(item: Binding(get: { model.feedbackKind }, set: { model.feedbackKind = $0 })) { kind in
+            FeedbackSheet(report: model.feedbackReport(kind))
+        }
         .alert("Something went wrong", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }

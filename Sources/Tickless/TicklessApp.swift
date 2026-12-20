@@ -49,6 +49,10 @@ struct TicklessApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1160, height: 760)
+        .commands {
+            // There is no help book, so the Help menu offers a way to write in instead.
+            CommandGroup(replacing: .help) { FeedbackMenuItems() }
+        }
 
         MenuBarExtra {
             MenuBarView().environment(model)
@@ -99,10 +103,14 @@ struct MenuBarView: View {
                 .buttonStyle(.brandPrimary)
                 .keyboardShortcut(.defaultAction)
             }
-            Button("Quit Tickless") { NSApp.terminate(nil) }
-                .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(Brand.muted)
+            HStack {
+                Button("Send feedback…") { FeedbackMenuItems.show(.idea, openWindow: openWindow) }
+                Spacer()
+                Button("Quit Tickless") { NSApp.terminate(nil) }
+            }
+            .buttonStyle(.plain)
+            .font(.caption)
+            .foregroundStyle(Brand.muted)
         }
         .padding(16)
         .frame(width: 300)
