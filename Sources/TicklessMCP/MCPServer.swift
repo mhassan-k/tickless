@@ -102,15 +102,15 @@ public final class MCPServer {
             }
             guard store.setting(MCPSettings.enabled) == "1" else {
                 throw ToolError("""
-                The Tickless MCP server is turned off. To turn it on, open Tickless, go to Privacy & Settings, \
-                and switch on "Let AI assistants read my time".
+                The Tickless MCP server is turned off. To turn it on, open Tickless, go to Integrations, \
+                and switch on AI assistants.
                 """)
             }
             let tool = Self.tools.first { $0.name == name }!
             if tool.writes && !writesAllowed {
                 throw ToolError("""
                 Tickless is read only for AI assistants. To allow changes, open Tickless, go to \
-                Privacy & Settings, and switch on "Let assistants add entries and file activity".
+                Integrations, and switch on "Let assistants add entries and file activity".
                 """)
             }
             lastStoreError = nil

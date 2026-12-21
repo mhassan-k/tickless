@@ -15,7 +15,7 @@ if CommandLine.arguments.contains("--help") {
     print("""
     tickless-mcp \(MCPServer.serverVersion)
     A Model Context Protocol server for Tickless. It is meant to be started by an AI assistant,
-    not by hand. Turn it on in Tickless under Privacy & Settings, then add it to your assistant:
+    not by hand. Turn it on in Tickless under Integrations, then add it to your assistant:
 
       claude mcp add tickless -- \(CommandLine.arguments[0])
 

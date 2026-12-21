@@ -12,6 +12,19 @@ public enum MCPSettings {
     /// The name of the server program inside the app bundle.
     public static let executableName = "tickless-mcp"
 
+    /// What the server offers, in plain words, for the app to list. `writes` marks the ones that
+    /// change data and so need the second switch. A test keeps this in step with the server's tools.
+    public static let abilities: [(title: String, writes: Bool)] = [
+        ("Time summary", false),
+        ("List activities", false),
+        ("Search activities", false),
+        ("What was I doing", false),
+        ("List projects", false),
+        ("List time entries", false),
+        ("Create a time entry", true),
+        ("File activity under a project", true),
+    ]
+
     /// The command that adds the server to Claude Code.
     public static func claudeCodeCommand(executable: String) -> String {
         "claude mcp add tickless -- " + shellQuoted(executable)

@@ -40,6 +40,7 @@ enum DebugSnapshots {
             return
         }
         guard let dir = ProcessInfo.processInfo.environment["TICKLESS_SNAPSHOT_DIR"], !dir.isEmpty else { return }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         if ProcessInfo.processInfo.environment["TICKLESS_APPEARANCE"] == "dark" {
             NSApp.appearance = NSAppearance(named: .darkAqua)
         }
@@ -127,7 +128,8 @@ enum DebugSnapshots {
                 model.pane = .billing
             },
             TourStep(caption: "Rules file your time for you.", seconds: 3.0, settle: 1.4) { model, _ in model.pane = .projects },
-            TourStep(caption: "Everything stays on this Mac.", seconds: 3.0, settle: 1.4) { model, _ in model.pane = .settings },
+            TourStep(caption: "Connect an AI assistant, or let one write the summary.", seconds: 3.4, settle: 1.4) { model, _ in model.pane = .integrations },
+            TourStep(caption: "Everything stays on this Mac unless you ask.", seconds: 3.0, settle: 1.4) { model, _ in model.pane = .settings },
             TourStep(caption: "And it lives in the menu bar, out of the way.", seconds: 3.0, settle: 0.4, panel: true) { _, _ in },
             TourStep(caption: "Dark mode has its own palette.", seconds: 3.4, settle: 2.0) { model, stage in
                 NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -170,13 +172,13 @@ enum DebugSnapshots {
     private static func captureBrandPieces(model: AppModel, dir: String) {
         let panel = ImageRenderer(content: MenuBarView().environment(model))
         panel.scale = 2
-        write(panel.nsImage, to: "\(dir)/7-menubar-panel.png")
+        write(panel.nsImage, to: "\(dir)/\(Pane.allCases.count + 1)-menubar-panel.png")
         let icons = ImageRenderer(content: HStack(spacing: 12) {
             Image(nsImage: Brand.menuBarImage(counting: true))
             Image(nsImage: Brand.menuBarImage(counting: false))
         }.padding(8).background(Color.white))
         icons.scale = 8
-        write(icons.nsImage, to: "\(dir)/8-menubar-icons.png")
+        write(icons.nsImage, to: "\(dir)/\(Pane.allCases.count + 2)-menubar-icons.png")
     }
 
     private static func write(_ image: NSImage?, to path: String) {

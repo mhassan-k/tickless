@@ -137,6 +137,22 @@ struct SectionLabel: View {
     }
 }
 
+/// A state as a dot and a word: filled ink when it is on or working, hollow when it is not.
+struct StateLabel: View {
+    let on: Bool
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(on ? Brand.ink : Color.clear)
+                .overlay(Circle().strokeBorder(on ? Brand.ink : Brand.muted, lineWidth: 1.5))
+                .frame(width: 8, height: 8)
+            Text(text).foregroundStyle(on ? Brand.ink : Brand.muted)
+        }
+    }
+}
+
 struct Hairline: View {
     var body: some View {
         Rectangle().fill(Brand.hairline).frame(height: 1)

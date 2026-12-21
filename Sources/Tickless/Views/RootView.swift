@@ -3,7 +3,7 @@ import SwiftUI
 import TicklessCore
 
 enum Pane: String, CaseIterable, Identifiable {
-    case day, activities, reports, billing, projects, settings
+    case day, activities, reports, billing, projects, integrations, settings
     var id: String { rawValue }
 
     var label: String {
@@ -13,6 +13,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .reports: return "Reports"
         case .billing: return "Time Entries"
         case .projects: return "Projects & Rules"
+        case .integrations: return "Integrations"
         case .settings: return "Privacy & Settings"
         }
     }
@@ -24,6 +25,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .reports: return "chart.bar"
         case .billing: return "clock.badge.checkmark"
         case .projects: return "folder"
+        case .integrations: return "point.3.connected.trianglepath.dotted"
         case .settings: return "hand.raised"
         }
     }
@@ -47,6 +49,7 @@ struct RootView: View {
                 case .reports: ReportsView()
                 case .billing: BillingView()
                 case .projects: ProjectsView()
+                case .integrations: IntegrationsView()
                 case .settings: SettingsView()
                 }
             }
@@ -70,7 +73,7 @@ struct RootView: View {
     }
 }
 
-/// The wordmark, the six screens, and what the tracker is doing right now.
+/// The wordmark, the seven screens, and what the tracker is doing right now.
 private struct Sidebar: View {
     @Environment(AppModel.self) private var model
 
@@ -88,7 +91,7 @@ private struct Sidebar: View {
                 .padding(.top, 22)
                 .padding(.bottom, 8)
             VStack(spacing: 2) {
-                ForEach([Pane.projects, .settings]) { item($0) }
+                ForEach([Pane.projects, .integrations, .settings]) { item($0) }
             }
             Spacer(minLength: 16)
             VStack(alignment: .leading, spacing: 8) {

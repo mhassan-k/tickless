@@ -263,9 +263,9 @@ public enum ClaudeMessages {
     static func message(forStatus status: Int, detail: String?) -> String {
         let reason: String
         switch status {
-        case 401: reason = "Claude did not accept the API key. Check it in Privacy & Settings."
+        case 401: reason = "Claude did not accept the API key. Check it in Integrations."
         case 403: reason = "This API key is not allowed to use that model."
-        case 404: reason = "Claude does not know that model. Pick another one in Privacy & Settings."
+        case 404: reason = "Claude does not know that model. Pick another one in Integrations."
         case 413: reason = "This period is too long to summarize in one go. Choose a shorter one."
         case 429: reason = "Too many requests, or the account is out of credit. Wait a minute and try again."
         case 500...599: reason = "Claude is busy or unavailable right now. Please try again in a minute."

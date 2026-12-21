@@ -415,3 +415,10 @@ private func rows(_ object: [String: Any], _ key: String) -> [[String: Any]] {
         #expect(moments.iso(day) == "2026-03-10T00:00:00Z")
     }
 }
+
+@Suite struct AbilityListTests {
+    @Test func theAppListsExactlyWhatTheServerOffers() {
+        #expect(MCPSettings.abilities.map(\.title) == MCPServer.tools.map(\.title))
+        #expect(MCPSettings.abilities.map(\.writes) == MCPServer.tools.map(\.writes))
+    }
+}

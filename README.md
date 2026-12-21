@@ -108,7 +108,7 @@ Any row can be filed under a project, turned into a rule, or excluded for good.
 **It answers questions about your time.**
 
 - Tickless includes an MCP server. An assistant such as Claude can start it and answer "what did I work on this week?".
-- It is off until you switch it on under Privacy & Settings. It is read only until you allow changes.
+- It is off until you switch it on under Integrations. It is read only until you allow changes.
 - A second switch hides window titles, addresses and file paths from assistants.
 - The server opens no network connection. What an assistant reads goes to that assistant's provider.
 
@@ -118,7 +118,7 @@ To connect Claude Code, turn the server on and run:
 claude mcp add tickless -- /Applications/Tickless.app/Contents/MacOS/tickless-mcp
 ```
 
-Settings has a button that copies this command, and the block for Claude Desktop, with the right path.
+The Integrations screen has a button that copies this command, and the block for Claude Desktop, with the right path.
 
 **It writes the summary for you.**
 

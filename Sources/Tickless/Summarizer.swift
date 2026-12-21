@@ -83,7 +83,7 @@ enum Summarizer {
     static func run(engine: SummaryEngineKind, model: ClaudeModel, table: String) async -> Result<String, SummaryFailure> {
         switch engine {
         case .off:
-            return .failure(SummaryFailure("AI summaries are turned off. Choose an engine in Privacy & Settings."))
+            return .failure(SummaryFailure("AI summaries are turned off. Choose an engine in Integrations."))
         case .device:
             return await onDevice(table)
         case .claude:
@@ -135,7 +135,7 @@ enum Summarizer {
 
     private static func claude(model: ClaudeModel, table: String) async -> Result<String, SummaryFailure> {
         guard let key = Keychain.read(Keychain.claudeKey), !key.isEmpty else {
-            return .failure(SummaryFailure("Add your Claude API key in Privacy & Settings first."))
+            return .failure(SummaryFailure("Add your Claude API key in Integrations first."))
         }
         var request = URLRequest(url: ClaudeMessages.endpoint)
         request.httpMethod = "POST"

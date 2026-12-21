@@ -490,7 +490,7 @@ private func sample(_ t: Double, _ app: String, title: String = "", url: String 
         }
         // The API's own wording for a bad key is left out: it can echo part of the key.
         #expect(message(401, #"{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"#)
-            == "Claude did not accept the API key. Check it in Privacy & Settings.")
+            == "Claude did not accept the API key. Check it in Integrations.")
         #expect(message(429, #"{"error":{"message":"Rate limited."}}"#).hasSuffix("\nRate limited."))
         #expect(message(403).contains("not allowed"))
         #expect(message(404).contains("does not know that model"))
