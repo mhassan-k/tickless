@@ -5,10 +5,19 @@ import TicklessCore
 import FoundationModels
 #endif
 
-/// The one secret Tickless keeps: the user's own Claude API key, in the login keychain.
+/// The only secrets Tickless keeps: the user's own API keys, one per provider, in the login keychain.
 enum Keychain {
     static let service = "app.tickless.Tickless"
-    static let claudeKey = "anthropic-api-key"
+
+    /// The keychain account that holds a provider's key, or nil for an engine that needs none.
+    static func account(for engine: SummaryEngineKind) -> String? {
+        switch engine {
+        case .off, .device: return nil
+        case .claude: return "anthropic-api-key"
+        case .openai: return "openai-api-key"
+        case .gemini: return "gemini-api-key"
+        }
+    }
 
     private static func query(_ account: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
@@ -31,12 +40,13 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
+    /// `label` is the name the Keychain Access app shows for the item.
     @discardableResult
-    static func save(_ value: String, account: String) -> Bool {
+    static func save(_ value: String, account: String, label: String) -> Bool {
         SecItemDelete(query(account) as CFDictionary)
         var q = query(account)
         q[kSecValueData] = Data(value.utf8)
-        q[kSecAttrLabel] = "Tickless: Claude API key"
+        q[kSecAttrLabel] = label
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
@@ -80,14 +90,15 @@ enum Summarizer {
         return .unavailable("This needs macOS 26 or later with Apple Intelligence.")
     }
 
-    static func run(engine: SummaryEngineKind, model: ClaudeModel, table: String) async -> Result<String, SummaryFailure> {
+    /// `model` is the provider's model id; the engines on this Mac ignore it.
+    static func run(engine: SummaryEngineKind, model: String, table: String) async -> Result<String, SummaryFailure> {
         switch engine {
         case .off:
             return .failure(SummaryFailure("AI summaries are turned off. Choose an engine in Integrations."))
         case .device:
             return await onDevice(table)
-        case .claude:
-            return await claude(model: model, table: table)
+        case .claude, .openai, .gemini:
+            return await cloud(engine, model: model, table: table)
         }
     }
 
@@ -123,7 +134,7 @@ enum Summarizer {
         return .failure(SummaryFailure("This needs macOS 26 or later with Apple Intelligence."))
     }
 
-    // MARK: - Claude
+    // MARK: - With your own key
 
     /// No cache and no cookies: a request leaves nothing behind on disk.
     private static let session: URLSession = {
@@ -133,27 +144,59 @@ enum Summarizer {
         return URLSession(configuration: config)
     }()
 
-    private static func claude(model: ClaudeModel, table: String) async -> Result<String, SummaryFailure> {
-        guard let key = Keychain.read(Keychain.claudeKey), !key.isEmpty else {
-            return .failure(SummaryFailure("Add your Claude API key in Integrations first."))
+    /// The one request a summary makes: the instructions and the table, to the chosen provider.
+    private static func request(_ engine: SummaryEngineKind, model: String, key: String, table: String) -> URLRequest? {
+        var request: URLRequest
+        switch engine {
+        case .off, .device:
+            return nil
+        case .claude:
+            guard let claude = ClaudeModel(rawValue: model) else { return nil }
+            request = URLRequest(url: ClaudeMessages.endpoint)
+            for (field, value) in ClaudeMessages.headers(model: claude) { request.setValue(value, forHTTPHeaderField: field) }
+            request.setValue(key, forHTTPHeaderField: "x-api-key")
+            request.httpBody = ClaudeMessages.requestBody(model: claude, instructions: SummaryPrompt.instructions, table: table)
+        case .openai:
+            request = URLRequest(url: OpenAIResponses.endpoint)
+            for (field, value) in OpenAIResponses.headers { request.setValue(value, forHTTPHeaderField: field) }
+            request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+            request.httpBody = OpenAIResponses.requestBody(model: model, instructions: SummaryPrompt.instructions, table: table)
+        case .gemini:
+            request = URLRequest(url: GeminiGenerate.endpoint(model: model))
+            for (field, value) in GeminiGenerate.headers { request.setValue(value, forHTTPHeaderField: field) }
+            request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+            request.httpBody = GeminiGenerate.requestBody(instructions: SummaryPrompt.instructions, table: table)
         }
-        var request = URLRequest(url: ClaudeMessages.endpoint)
         request.httpMethod = "POST"
-        for (field, value) in ClaudeMessages.headers(model: model) {
-            request.setValue(value, forHTTPHeaderField: field)
+        return request
+    }
+
+    private static func parse(_ engine: SummaryEngineKind, status: Int, data: Data) -> Result<String, SummaryFailure> {
+        switch engine {
+        case .openai: return OpenAIResponses.parse(status: status, data: data)
+        case .gemini: return GeminiGenerate.parse(status: status, data: data)
+        default: return ClaudeMessages.parse(status: status, data: data)
         }
-        request.setValue(key, forHTTPHeaderField: "x-api-key")
-        request.httpBody = ClaudeMessages.requestBody(model: model, instructions: SummaryPrompt.instructions, table: table)
+    }
+
+    private static func cloud(_ engine: SummaryEngineKind, model: String, table: String) async -> Result<String, SummaryFailure> {
+        let provider = engine.provider
+        guard let account = Keychain.account(for: engine), let key = Keychain.read(account), !key.isEmpty else {
+            return .failure(SummaryFailure("Add your \(provider) API key in Integrations first."))
+        }
+        guard let request = request(engine, model: model, key: key, table: table) else {
+            return .failure(SummaryFailure("\(provider) does not know that model. Pick another one in Integrations."))
+        }
         do {
             let (data, response) = try await session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            return ClaudeMessages.parse(status: status, data: data)
+            return parse(engine, status: status, data: data)
         } catch let error as URLError where error.code == .notConnectedToInternet || error.code == .networkConnectionLost {
-            return .failure(SummaryFailure("This Mac is offline, so Claude could not be reached."))
+            return .failure(SummaryFailure("This Mac is offline, so \(provider) could not be reached."))
         } catch let error as URLError where error.code == .timedOut {
-            return .failure(SummaryFailure("Claude took too long to answer. Please try again."))
+            return .failure(SummaryFailure("\(provider) took too long to answer. Please try again."))
         } catch {
-            return .failure(SummaryFailure("Claude could not be reached.\n\(error.localizedDescription)"))
+            return .failure(SummaryFailure("\(provider) could not be reached.\n\(error.localizedDescription)"))
         }
     }
 }

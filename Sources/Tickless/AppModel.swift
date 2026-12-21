@@ -39,8 +39,9 @@ final class AppModel {
     private(set) var mcpHideDetails = false
     /// Which engine writes summaries. Off until the user picks one.
     private(set) var aiEngine: SummaryEngineKind = .off
-    private(set) var aiModel: ClaudeModel = .standard
-    private(set) var hasClaudeKey = false
+    /// The chosen model id and whether a key is saved, per provider, keyed by the engine's raw value.
+    private(set) var aiModels: [String: String] = [:]
+    private(set) var aiKeysSaved: Set<String> = []
     var errorMessage: String?
     /// The screen shown in the main window.
     var pane: Pane = .day
@@ -72,8 +73,10 @@ final class AppModel {
         mcpAllowWrites = store.setting(MCPSettings.allowWrites) == "1"
         mcpHideDetails = store.setting(MCPSettings.hideDetails) == "1"
         aiEngine = SummaryEngineKind(rawValue: store.setting(SummarySettings.engine) ?? "") ?? .off
-        aiModel = ClaudeModel(rawValue: store.setting(SummarySettings.model) ?? "") ?? .standard
-        hasClaudeKey = Keychain.exists(Keychain.claudeKey)
+        for engine in SummaryEngineKind.cloud {
+            aiModels[engine.rawValue] = engine.model(store.setting(engine.modelSetting))
+            if let account = Keychain.account(for: engine), Keychain.exists(account) { aiKeysSaved.insert(engine.rawValue) }
+        }
         reloadCaches()
 
         let recorder = ActivityRecorder(store: store, engine: RulesEngine(rules: rules))
@@ -207,20 +210,36 @@ final class AppModel {
         store.setSetting(SummarySettings.engine, value.rawValue)
     }
 
-    func setAIModel(_ value: ClaudeModel) {
-        aiModel = value
-        store.setSetting(SummarySettings.model, value.rawValue)
+    /// The model a provider's summaries are written with.
+    func aiModel(for engine: SummaryEngineKind) -> String {
+        aiModels[engine.rawValue] ?? engine.standardModel
     }
 
-    /// Stores the key in the keychain. An empty key removes it.
-    func setClaudeKey(_ value: String) {
+    func setAIModel(_ id: String, for engine: SummaryEngineKind) {
+        guard engine.isCloud else { return }
+        aiModels[engine.rawValue] = engine.model(id)
+        store.setSetting(engine.modelSetting, engine.model(id))
+    }
+
+    func hasAIKey(for engine: SummaryEngineKind) -> Bool {
+        aiKeysSaved.contains(engine.rawValue)
+    }
+
+    /// Whether summaries can be written right now: an engine is chosen, and has its key if it needs one.
+    var summariesReady: Bool {
+        aiEngine == .device || (aiEngine.isCloud && hasAIKey(for: aiEngine))
+    }
+
+    /// Stores a provider's key in the keychain. An empty key removes it.
+    func setAIKey(_ value: String, for engine: SummaryEngineKind) {
+        guard let account = Keychain.account(for: engine) else { return }
         let key = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if key.isEmpty {
-            Keychain.delete(Keychain.claudeKey)
-        } else if !Keychain.save(key, account: Keychain.claudeKey) {
+            Keychain.delete(account)
+        } else if !Keychain.save(key, account: account, label: "Tickless: \(engine.provider) API key") {
             errorMessage = "macOS did not let Tickless save the key to your keychain."
         }
-        hasClaudeKey = Keychain.exists(Keychain.claudeKey)
+        if Keychain.exists(account) { aiKeysSaved.insert(engine.rawValue) } else { aiKeysSaved.remove(engine.rawValue) }
     }
 
     /// The table an engine would be given for a period.
@@ -231,7 +250,7 @@ final class AppModel {
 
     /// Writes a summary of a period with the chosen engine and keeps it for next time.
     func summarize(from: Double, to: Double) async -> Result<StoredSummary, SummaryFailure> {
-        let engine = aiEngine, model = aiModel
+        let engine = aiEngine, model = aiModel(for: aiEngine)
         let input = summaryInput(from: from, to: to)
         guard !input.isEmpty else {
             return .failure(SummaryFailure("There is not enough tracked time in this period to summarize."))
@@ -239,7 +258,7 @@ final class AppModel {
         switch await Summarizer.run(engine: engine, model: model, table: input.text) {
         case .success(let text):
             let summary = StoredSummary(text: text, engine: engine.rawValue,
-                                        model: engine == .claude ? model.rawValue : "",
+                                        model: engine.isCloud ? model : "",
                                         createdAt: Date().timeIntervalSince1970)
             store.saveSummary(summary, from: from, to: to)
             return .success(summary)

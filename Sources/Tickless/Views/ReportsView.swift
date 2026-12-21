@@ -70,7 +70,7 @@ struct ReportsView: View {
         .onChange(of: range) { _, _ in summaryError = nil }
         .sheet(isPresented: $showingPrompt) {
             let (from, to) = range.bounds
-            SummaryPromptSheet(engine: model.aiEngine, model: model.aiModel,
+            SummaryPromptSheet(engine: model.aiEngine, model: model.aiModel(for: model.aiEngine),
                                table: model.summaryInput(from: from, to: to).text)
         }
     }
@@ -122,7 +122,7 @@ struct ReportsView: View {
             } else {
                 Text(model.aiEngine == .device
                      ? "A short account of this period, written on this Mac. Nothing is sent anywhere."
-                     : "A short account of this period, written by Claude with your own key. Only the table you can preview is sent.")
+                     : "A short account of this period, written by \(model.aiEngine.provider) with your own key. Only the table you can preview is sent.")
                     .foregroundStyle(Brand.muted)
             }
         }
@@ -135,7 +135,7 @@ struct ReportsView: View {
         let time = Calendar.current.isDateInToday(when)
             ? when.formatted(date: .omitted, time: .shortened)
             : when.formatted(date: .abbreviated, time: .shortened)
-        let by = ClaudeModel(rawValue: summary.model)?.label ?? "the model on this Mac"
+        let by = SummaryEngineKind(rawValue: summary.engine)?.modelLabel(summary.model) ?? "the model on this Mac"
         return "Written \(time) by \(by)"
     }
 
@@ -388,13 +388,14 @@ struct ReportsView: View {
 private struct SummaryPromptSheet: View {
     @Environment(\.dismiss) private var dismiss
     let engine: SummaryEngineKind
-    let model: ClaudeModel
+    /// The provider's model id.
+    let model: String
     let table: String
 
     private var destination: String {
         engine == .device
             ? "This stays on your Mac. The model built into macOS reads it."
-            : "This is sent to the Claude API (\(model.label)) when you press Write summary. Nothing else is sent."
+            : "This is sent to the \(engine.provider) API (\(engine.modelLabel(model) ?? model)) when you press Write summary. Nothing else is sent."
     }
 
     var body: some View {

@@ -38,6 +38,16 @@ public enum MCPSettings {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// The command that adds the server to OpenAI's Codex.
+    public static func codexCommand(executable: String) -> String {
+        "codex mcp add tickless -- " + shellQuoted(executable)
+    }
+
+    /// The command that adds the server to the Gemini CLI, for every folder and not just this one.
+    public static func geminiCommand(executable: String) -> String {
+        "gemini mcp add -s user tickless " + shellQuoted(executable)
+    }
+
     static func shellQuoted(_ path: String) -> String {
         let safe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-")
         if path.unicodeScalars.allSatisfy(safe.contains) { return path }
@@ -48,5 +58,50 @@ public enum MCPSettings {
 /// The settings behind AI summaries.
 public enum SummarySettings {
     public static let engine = "ai.engine"
+    /// The Claude model. The name predates the other providers.
     public static let model = "ai.model"
+    public static let openAIModel = "ai.openaiModel"
+    public static let geminiModel = "ai.geminiModel"
+}
+
+/// An assistant the MCP server can be connected to, and what to paste to connect it.
+public enum MCPClient: String, CaseIterable, Identifiable {
+    case claudeCode, claudeDesktop, codex, gemini
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .claudeCode: return "Claude Code"
+        case .claudeDesktop: return "Claude Desktop"
+        case .codex: return "Codex"
+        case .gemini: return "Gemini CLI"
+        }
+    }
+
+    /// True when the snippet is a command for Terminal; false when it is a block for a config file.
+    public var isCommand: Bool { self != .claudeDesktop }
+
+    public func snippet(executable: String) -> String {
+        switch self {
+        case .claudeCode: return MCPSettings.claudeCodeCommand(executable: executable)
+        case .claudeDesktop: return MCPSettings.claudeDesktopConfig(executable: executable)
+        case .codex: return MCPSettings.codexCommand(executable: executable)
+        case .gemini: return MCPSettings.geminiCommand(executable: executable)
+        }
+    }
+
+    /// What to do with the snippet, in a line.
+    public var hint: String {
+        switch self {
+        case .claudeCode:
+            return "Run this once in Terminal. Then ask Claude something like \u{201C}what did I work on this week?\u{201D}"
+        case .claudeDesktop:
+            return "Add this to claude_desktop_config.json, then restart Claude Desktop."
+        case .codex:
+            return "Run this once in Terminal. OpenAI\u{2019}s Codex in the terminal and in your editor share this setup."
+        case .gemini:
+            return "Run this once in Terminal. It adds Tickless to ~/.gemini/settings.json for every folder."
+        }
+    }
 }

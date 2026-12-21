@@ -116,15 +116,74 @@ public struct SummaryInput: Equatable {
 // MARK: - Engines and models
 
 public enum SummaryEngineKind: String, CaseIterable, Identifiable {
-    case off, device, claude
+    case off, device, claude, openai, gemini
     public var id: String { rawValue }
     public var label: String {
         switch self {
         case .off: return "Off"
         case .device: return "On this Mac"
-        case .claude: return "Claude, with your own key"
+        case .claude, .openai, .gemini: return provider + ", with your own key"
         }
     }
+
+    /// The engines that send the table to a provider's API with the user's own key.
+    public static let cloud: [SummaryEngineKind] = [.claude, .openai, .gemini]
+    public var isCloud: Bool { Self.cloud.contains(self) }
+
+    /// The provider's name as people say it. Empty for the engines that stay on the Mac.
+    public var provider: String {
+        switch self {
+        case .off, .device: return ""
+        case .claude: return "Claude"
+        case .openai: return "OpenAI"
+        case .gemini: return "Gemini"
+        }
+    }
+
+    /// The models offered for this engine, most capable first.
+    public var models: [SummaryModel] {
+        switch self {
+        case .off, .device: return []
+        case .claude: return ClaudeModel.allCases.map { SummaryModel(id: $0.rawValue, label: $0.label) }
+        case .openai: return OpenAIModel.allCases.map { SummaryModel(id: $0.rawValue, label: $0.label) }
+        case .gemini: return GeminiModel.allCases.map { SummaryModel(id: $0.rawValue, label: $0.label) }
+        }
+    }
+
+    /// The model used until the user picks another: the one each provider says to start with.
+    public var standardModel: String {
+        switch self {
+        case .off, .device: return ""
+        case .claude: return ClaudeModel.standard.rawValue
+        case .openai: return OpenAIModel.standard.rawValue
+        case .gemini: return GeminiModel.standard.rawValue
+        }
+    }
+
+    /// A stored model id, or the standard one when it is missing or no longer offered.
+    public func model(_ stored: String?) -> String {
+        guard let stored, models.contains(where: { $0.id == stored }) else { return standardModel }
+        return stored
+    }
+
+    public func modelLabel(_ id: String) -> String? {
+        models.first { $0.id == id }?.label
+    }
+
+    /// The settings key that holds this engine's chosen model.
+    public var modelSetting: String {
+        switch self {
+        case .openai: return SummarySettings.openAIModel
+        case .gemini: return SummarySettings.geminiModel
+        default: return SummarySettings.model
+        }
+    }
+}
+
+/// One model an engine can use, as the app lists it.
+public struct SummaryModel: Identifiable, Hashable {
+    public let id: String
+    public let label: String
 }
 
 public enum ClaudeModel: String, CaseIterable, Identifiable {
@@ -143,6 +202,38 @@ public enum ClaudeModel: String, CaseIterable, Identifiable {
     }
     /// Whether the API can hand a declined request to another model inside the same call.
     var supportsFallbacks: Bool { self != .haiku }
+}
+
+public enum OpenAIModel: String, CaseIterable, Identifiable {
+    case astra = "gpt-6.3-astra"
+    case sol = "gpt-6.2-sol"
+    case luna = "gpt-6-luna"
+
+    public static let standard: OpenAIModel = .astra
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .astra: return "GPT-6.3 Astra"
+        case .sol: return "GPT-6.2 Sol"
+        case .luna: return "GPT-6 Luna"
+        }
+    }
+}
+
+public enum GeminiModel: String, CaseIterable, Identifiable {
+    case carbon = "gemini-4-carbon"
+    case helium = "gemini-helium"
+    case flashLite = "gemini-3.5-flash-lite"
+
+    public static let standard: GeminiModel = .helium
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .carbon: return "Gemini 4 Carbon"
+        case .helium: return "Gemini Helium"
+        case .flashLite: return "Gemini 3.5 Flash-Lite"
+        }
+    }
 }
 
 public enum SummaryPrompt {
@@ -201,6 +292,33 @@ public struct SummaryFailure: Error, Equatable, CustomStringConvertible {
     public let message: String
     public init(_ message: String) { self.message = message }
     public var description: String { message }
+
+    /// What an HTTP error from a provider means, with the provider's own words underneath.
+    static func message(provider: String, status: Int, detail: String?) -> String {
+        let reason: String
+        switch status {
+        case 401: reason = "\(provider) did not accept the API key. Check it in Integrations."
+        case 403: reason = "This API key is not allowed to use that model."
+        case 404: reason = "\(provider) does not know that model. Pick another one in Integrations."
+        case 413: reason = "This period is too long to summarize in one go. Choose a shorter one."
+        case 429: reason = "Too many requests, or the account is out of credit. Wait a minute and try again."
+        case 500...599: reason = "\(provider) is busy or unavailable right now. Please try again in a minute."
+        default: reason = "\(provider) returned an error (\(status))."
+        }
+        guard let detail, !detail.isEmpty, status != 401 else { return reason }
+        return reason + "\n" + detail
+    }
+
+    static func unreadable(_ provider: String) -> SummaryFailure {
+        SummaryFailure("\(provider) sent a reply that could not be read. Please try again.")
+    }
+    static func declined(_ provider: String) -> SummaryFailure {
+        SummaryFailure("\(provider) declined to summarize this period. Try a different period or model.")
+    }
+    static let cutOff = SummaryFailure("The summary was cut off before it finished. Please try again.")
+    static func empty(_ provider: String) -> SummaryFailure {
+        SummaryFailure("\(provider) sent back an empty summary. Please try again.")
+    }
 }
 
 /// Builds the request for the Claude Messages API and reads its reply. The network call itself
@@ -261,17 +379,110 @@ public enum ClaudeMessages {
     }
 
     static func message(forStatus status: Int, detail: String?) -> String {
-        let reason: String
-        switch status {
-        case 401: reason = "Claude did not accept the API key. Check it in Integrations."
-        case 403: reason = "This API key is not allowed to use that model."
-        case 404: reason = "Claude does not know that model. Pick another one in Integrations."
-        case 413: reason = "This period is too long to summarize in one go. Choose a shorter one."
-        case 429: reason = "Too many requests, or the account is out of credit. Wait a minute and try again."
-        case 500...599: reason = "Claude is busy or unavailable right now. Please try again in a minute."
-        default: reason = "Claude returned an error (\(status))."
+        SummaryFailure.message(provider: "Claude", status: status, detail: detail)
+    }
+}
+
+// MARK: - The OpenAI Responses API
+
+/// Builds the request for the OpenAI Responses API and reads its reply.
+public enum OpenAIResponses {
+    public static let endpoint = URL(string: "https://api.openai.com/v1/responses")!
+
+    /// Header fields besides the key, which goes in `Authorization: Bearer`.
+    public static let headers = ["Content-Type": "application/json"]
+
+    public static func requestBody(model: String, instructions: String, table: String) -> Data {
+        let body: [String: Any] = [
+            "model": model,
+            "instructions": instructions,
+            "input": table,
+            // Reasoning tokens count against this, so it is far above the summary's own length.
+            "max_output_tokens": 16000,
+            "reasoning": ["effort": "low"],
+            // Ask the API not to keep the response for later retrieval.
+            "store": false,
+        ]
+        return (try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])) ?? Data()
+    }
+
+    public static func parse(status: Int, data: Data) -> Result<String, SummaryFailure> {
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard (200..<300).contains(status) else {
+            let detail = (object?["error"] as? [String: Any])?["message"] as? String
+            return .failure(SummaryFailure(SummaryFailure.message(provider: "OpenAI", status: status, detail: detail)))
         }
-        guard let detail, !detail.isEmpty, status != 401 else { return reason }
-        return reason + "\n" + detail
+        guard let object else { return .failure(.unreadable("OpenAI")) }
+        if object["status"] as? String == "incomplete" {
+            let reason = (object["incomplete_details"] as? [String: Any])?["reason"] as? String
+            return .failure(reason == "content_filter" ? .declined("OpenAI") : .cutOff)
+        }
+        // The text is not always the first item: reasoning items can come before the message.
+        let messages = (object["output"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "message" }
+        let parts = messages.flatMap { $0["content"] as? [[String: Any]] ?? [] }
+        if parts.contains(where: { $0["type"] as? String == "refusal" }) { return .failure(.declined("OpenAI")) }
+        let text = parts.filter { $0["type"] as? String == "output_text" }
+            .compactMap { $0["text"] as? String }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? .failure(.empty("OpenAI")) : .success(text)
+    }
+}
+
+// MARK: - The Gemini API
+
+/// Builds the request for Gemini's generateContent call and reads its reply. This call keeps
+/// nothing on Google's side between requests, which is why it is used here.
+public enum GeminiGenerate {
+    public static func endpoint(model: String) -> URL {
+        let name = model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? model
+        return URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(name):generateContent")!
+    }
+
+    /// Header fields besides the key, which goes in `x-goog-api-key`.
+    public static let headers = ["Content-Type": "application/json"]
+
+    public static func requestBody(instructions: String, table: String) -> Data {
+        let body: [String: Any] = [
+            "systemInstruction": ["parts": [["text": instructions]]],
+            "contents": [["role": "user", "parts": [["text": table]]]],
+            "generationConfig": [
+                // Thinking tokens count against this, so it is far above the summary's own length.
+                "maxOutputTokens": 16000,
+                "thinkingConfig": ["thinkingLevel": "low"],
+            ],
+        ]
+        return (try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])) ?? Data()
+    }
+
+    /// Finish reasons that mean Gemini would not write the summary.
+    static let declinedReasons: Set<String> = ["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]
+
+    public static func parse(status: Int, data: Data) -> Result<String, SummaryFailure> {
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard (200..<300).contains(status) else {
+            let error = object?["error"] as? [String: Any]
+            let detail = error?["message"] as? String
+            // A wrong key has come back as 400 as well as 401, so the words decide.
+            let badKey = status == 400 && (detail ?? "").localizedCaseInsensitiveContains("API key")
+            return .failure(SummaryFailure(SummaryFailure.message(provider: "Gemini", status: badKey ? 401 : status,
+                                                                  detail: detail)))
+        }
+        guard let object else { return .failure(.unreadable("Gemini")) }
+        if let feedback = object["promptFeedback"] as? [String: Any], feedback["blockReason"] != nil {
+            return .failure(.declined("Gemini"))
+        }
+        guard let candidate = (object["candidates"] as? [[String: Any]])?.first else {
+            return .failure(.empty("Gemini"))
+        }
+        let finish = candidate["finishReason"] as? String ?? ""
+        if declinedReasons.contains(finish) { return .failure(.declined("Gemini")) }
+        if finish == "MAX_TOKENS" { return .failure(.cutOff) }
+        let parts = (candidate["content"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
+        let text = parts.filter { $0["thought"] as? Bool != true }
+            .compactMap { $0["text"] as? String }
+            .joined()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? .failure(.empty("Gemini")) : .success(text)
     }
 }

@@ -11,7 +11,7 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-        PaneHeader(eyebrow: model.aiEngine == .claude || model.mcpEnabled ? "Nothing leaves this Mac unless you ask" : "Everything stays on this Mac",
+        PaneHeader(eyebrow: model.aiEngine.isCloud || model.mcpEnabled ? "Nothing leaves this Mac unless you ask" : "Everything stays on this Mac",
                    title: "Privacy & Settings") { EmptyView() }
         Hairline()
         Form {
@@ -155,8 +155,8 @@ struct SettingsView: View {
                     Button("Erase recorded activity…", role: .destructive) { confirmErase = true }
                         .buttonStyle(.brandSecondary)
                 }
-                Text(model.aiEngine == .claude
-                     ? "Everything stays in this one file on your Mac. The only network request Tickless makes is the summary you ask Claude for."
+                Text(model.aiEngine.isCloud
+                     ? "Everything stays in this one file on your Mac. The only network request Tickless makes is the summary you ask \(model.aiEngine.provider) for."
                      : "Everything stays in this one file on your Mac. Tickless makes no network connections.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -460,7 +460,7 @@ private func sample(_ t: Double, _ app: String, title: String = "", url: String 
         #expect(ClaudeMessages.headers(model: .haiku)["anthropic-version"] == "2026-10-21")
         #expect(ClaudeMessages.endpoint.absoluteString == "https://api.anthropic.com/v1/messages")
         #expect(ClaudeModel.allCases.map(\.label).count == 3)
-        #expect(SummaryEngineKind.allCases.map(\.label).count == 3)
+        #expect(SummaryEngineKind.allCases.map(\.label).count == 5)
     }
 
     private func parse(_ status: Int, _ json: String) -> Result<String, SummaryFailure> {
