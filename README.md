@@ -32,11 +32,11 @@ curl -fsSL https://raw.githubusercontent.com/mhassan-k/tickless/main/scripts/ins
 Tickless is not notarized by Apple yet, so macOS warns about the copy you download in a browser. The Terminal install does not get that warning, because a file fetched with `curl` is not marked the same way. You are trusting [the script](scripts/install.sh), so read it first. It downloads the latest release, checks it against the published checksum, and copies the app into Applications.
 
 <p align="center">
-  <img src="docs/demo.gif" alt="A walkthrough of Tickless: the timeline and its hover card, opened blocks, activities, search, reports, time entries, rules, privacy settings, the menu bar panel and dark mode">
+  <img src="docs/demo.gif" alt="A walkthrough of Tickless: the timeline and its hover card, opened blocks, activities, search, reports, time entries, rules, integrations, privacy settings, the menu bar panel and dark mode">
 </p>
 
 <p align="center">
-  <sub>A 40 second tour of every screen. The app recorded it itself, from made-up demo data.</sub>
+  <sub>A 46 second tour of every screen. The app recorded it itself, from made-up demo data.</sub>
 </p>
 
 ## The timer is the problem
@@ -69,6 +69,7 @@ Dark mode has its own palette. It is not the light one inverted.
 - The active browser tab with its title and address.
 - A switch between tabs or windows is recorded the moment it happens.
 - Titles are tidied first. A terminal spinner or an unread counter like `(3)` no longer splits one task into fifty rows.
+- On the timeline each app has its own colour. One switch colours the day by project instead.
 
 **It shows the same day four ways.**
 

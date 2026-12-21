@@ -195,6 +195,8 @@ final class AppModel {
 
     /// Where the MCP server program sits: beside the app's own program.
     var mcpExecutablePath: String {
+        // A capture shows where the app normally lives, not the folder it was built in.
+        if DebugSnapshots.active { return "/Applications/Tickless.app/Contents/MacOS/" + MCPSettings.executableName }
         let beside = Bundle.main.executableURL?.deletingLastPathComponent()
             .appendingPathComponent(MCPSettings.executableName).path
         return beside ?? "/Applications/Tickless.app/Contents/MacOS/" + MCPSettings.executableName

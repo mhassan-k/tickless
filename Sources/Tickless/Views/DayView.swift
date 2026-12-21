@@ -1,9 +1,21 @@
 import SwiftUI
 import TicklessCore
 
+/// What a colour on the timeline's activity lane stands for.
+enum TimelineColoring: String, CaseIterable, Identifiable {
+    case app, project
+    var id: String { rawValue }
+    var label: String { self == .app ? "App" : "Project" }
+}
+
 /// One day: the timeline strip, blocks ready to turn into entries, and the day's entries.
 struct DayView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("timeline.colorBy") private var storedColoring = TimelineColoring.app.rawValue
+    /// Seconds each app was in front today, its name, and the colour slot it holds.
+    @State private var appSeconds: [String: Double] = [:]
+    @State private var appNames: [String: String] = [:]
+    @State private var appSlots: [String: Int] = [:]
     @State private var day = Clock.startOfDay(Date())
     @State private var activities: [Activity] = []
     @State private var entries: [TimeEntry] = []
@@ -21,6 +33,19 @@ struct DayView: View {
         (Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86400)).timeIntervalSince1970
     }
     private var isToday: Bool { Calendar.current.isDateInToday(day) }
+
+    private var coloring: TimelineColoring {
+        DemoStage.shared.coloring ?? TimelineColoring(rawValue: storedColoring) ?? .app
+    }
+
+    /// An app's colour for today, or the neutral one when the day has more apps than colours.
+    private func appColor(_ activity: Activity) -> Color {
+        appSlots[AppColors.key(for: activity)].map(Palette.color) ?? Palette.unassigned
+    }
+
+    private func laneColor(_ activity: Activity) -> Color {
+        coloring == .app ? appColor(activity) : model.color(for: activity.projectID)
+    }
 
     /// Hours shown on the strip: the working day, widened to include everything recorded.
     private var visible: (lo: Double, hi: Double) {
@@ -45,10 +70,12 @@ struct DayView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     TimelineStrip(lo: visible.lo, hi: visible.hi, activities: activities, entries: entries,
                                   showNow: isToday,
+                                  color: laneColor,
+                                  appColor: coloring == .app ? appColor : nil,
                                   onSelect: { start, end in draft = EntryDraft(start: start, end: end) },
                                   onOpenEntry: { draft = EntryDraft($0) })
                         .zIndex(1)
-                    if !legend.isEmpty { legendRow }
+                    if !activities.isEmpty { legendRow }
                 }
                 .card(padding: 16)
                 // The hover card hangs below the strip, over the rows that follow.
@@ -70,6 +97,16 @@ struct DayView: View {
         let segments = Timeline.segments(activities: activities, entries: entries, from: from, to: to)
         blocks = Timeline.blocks(from: segments)
         report = Report.build(segments: segments, tree: model.tree, from: from, to: to)
+        var seconds: [String: Double] = [:]
+        var names: [String: String] = [:]
+        for activity in activities {
+            let key = AppColors.key(for: activity)
+            seconds[key, default: 0] += max(0, min(activity.end, to) - max(activity.start, from))
+            names[key] = activity.app
+        }
+        appSeconds = seconds
+        appNames = names
+        appSlots = AppColors.assign(seconds: seconds, slots: Palette.count)
     }
 
     private func shift(_ days: Int) {
@@ -106,29 +143,60 @@ struct DayView: View {
         }
     }
 
-    /// The day's projects, largest first, in the colours the strip uses.
-    private var legend: [(id: String, name: String, color: Color, seconds: Double)] {
-        var rows = report.byProject
-            .filter { $0.key != nil && $0.value >= 60 }
-            .sorted { ($0.value, $1.key ?? 0) > ($1.value, $0.key ?? 0) }
-            .prefix(5)
-            .map { (id: "p\($0.key ?? 0)", name: model.tree.name($0.key), color: model.color(for: $0.key), seconds: $0.value) }
-        if report.unassigned >= 60 {
-            rows.append((id: "none", name: "Unassigned", color: Palette.unassigned, seconds: report.unassigned))
+    private typealias LegendItem = (id: String, name: String, color: Color, seconds: Double)
+
+    /// What the strip's colours stand for, largest first, and the neutral remainder if there is one.
+    private var legend: (items: [LegendItem], rest: LegendItem?) {
+        switch coloring {
+        case .app:
+            let ranked = appSeconds.filter { $0.value >= 60 }.sorted { ($0.value, $1.key) > ($1.value, $0.key) }
+            let items: [LegendItem] = ranked.compactMap { key, seconds in
+                appSlots[key].map { (id: "a" + key, name: appNames[key] ?? key, color: Palette.color($0), seconds: seconds) }
+            }
+            let other = appSeconds.filter { appSlots[$0.key] == nil }.values.reduce(0, +)
+            return (items, other >= 60 ? (id: "other", name: "Other apps", color: Palette.unassigned, seconds: other) : nil)
+        case .project:
+            let items: [LegendItem] = report.byProject
+                .filter { $0.key != nil && $0.value >= 60 }
+                .sorted { ($0.value, $1.key ?? 0) > ($1.value, $0.key ?? 0) }
+                .map { (id: "p\($0.key ?? 0)", name: model.tree.name($0.key), color: model.color(for: $0.key), seconds: $0.value) }
+            return (items, report.unassigned >= 60
+                ? (id: "none", name: "Unassigned", color: Palette.unassigned, seconds: report.unassigned) : nil)
         }
-        return rows
     }
 
-    private var legendRow: some View {
-        HStack(spacing: 16) {
-            ForEach(legend, id: \.id) { row in
+    private func legendItems(limit: Int) -> some View {
+        let rows = Array(legend.items.prefix(limit)) + (legend.rest.map { [$0] } ?? [])
+        return HStack(spacing: 16) {
+            ForEach(rows, id: \.id) { row in
                 HStack(spacing: 6) {
                     ProjectDot(color: row.color)
                     Text(row.name).foregroundStyle(Brand.muted).lineLimit(1)
                     Text(Format.duration(row.seconds)).font(Brand.mono(11.5)).foregroundStyle(Brand.ink)
                 }
+                .fixedSize()
+            }
+        }
+    }
+
+    /// The legend, with as many names as fit, and the switch between app and project colours.
+    private var legendRow: some View {
+        HStack(spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                ForEach([8, 6, 5, 4, 3, 2, 1], id: \.self) { legendItems(limit: $0) }
             }
             Spacer(minLength: 0)
+            Text("Colour by").foregroundStyle(Brand.muted).fixedSize()
+            Picker("Colour by", selection: Binding(
+                get: { coloring },
+                set: { storedColoring = $0.rawValue })) {
+                ForEach(TimelineColoring.allCases) { Text($0.label).tag($0) }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .controlSize(.small)
+            .fixedSize()
+            .help("Colour the timeline by app or by project")
         }
         .font(.caption)
     }
@@ -332,6 +400,9 @@ struct TimelineStrip: View {
     let activities: [Activity]
     let entries: [TimeEntry]
     let showNow: Bool
+    /// The lane colour of an activity, and its app's colour when the lane is coloured by app.
+    let color: (Activity) -> Color
+    let appColor: ((Activity) -> Color)?
     let onSelect: (Double, Double) -> Void
     let onOpenEntry: (TimeEntry) -> Void
 
@@ -390,7 +461,7 @@ struct TimelineStrip: View {
                             .allowsHitTesting(false)
                         if let activity = activities.last(where: { $0.start <= hover && hover < $0.end }) {
                             let cardWidth = min(340, width)
-                            ActivityHoverCard(activity: activity, time: hover)
+                            ActivityHoverCard(activity: activity, time: hover, appColor: appColor?(activity))
                                 .frame(width: cardWidth, alignment: .leading)
                                 .offset(x: min(max(0, CGFloat(hover - lo) * scale - cardWidth / 2), width - cardWidth),
                                         y: height + 8)
@@ -483,7 +554,7 @@ struct TimelineStrip: View {
             index += 1
         }
 
-        // Activity, coloured by project.
+        // Activity, coloured by app or by project.
         var clip = context
         clip.clip(to: Path(roundedRect: activityLane, cornerRadius: 5))
         for activity in activities {
@@ -491,7 +562,7 @@ struct TimelineStrip: View {
             guard end > start else { continue }
             let rect = CGRect(x: CGFloat(start - lo) * scale, y: activityTop,
                               width: max(1, CGFloat(end - start) * scale), height: activityHeight)
-            clip.fill(Path(rect), with: .color(model.color(for: activity.projectID)))
+            clip.fill(Path(rect), with: .color(color(activity)))
         }
 
         if showNow {
@@ -530,6 +601,8 @@ private struct ActivityHoverCard: View {
     @Environment(AppModel.self) private var model
     let activity: Activity
     let time: Double
+    /// The app's colour on the lane, when the lane is coloured by app.
+    var appColor: Color?
 
     private var address: String {
         if !activity.url.isEmpty {
@@ -550,7 +623,10 @@ private struct ActivityHoverCard: View {
                     .foregroundStyle(Brand.muted)
             }
             VStack(alignment: .leading, spacing: 2) {
-                SectionLabel(activity.app)
+                HStack(spacing: 6) {
+                    if let appColor { ProjectDot(color: appColor) }
+                    SectionLabel(activity.app)
+                }
                 if !activity.title.isEmpty {
                     Text(activity.title).fontWeight(.medium).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
@@ -560,7 +636,8 @@ private struct ActivityHoverCard: View {
             }
             Hairline()
             HStack(spacing: 6) {
-                ProjectDot(color: model.color(for: activity.projectID))
+                // One coloured dot per card: the app's when the lane shows apps, else the project's.
+                if appColor == nil { ProjectDot(color: model.color(for: activity.projectID)) }
                 Text(model.tree.path(activity.projectID)).lineLimit(1)
                 Spacer(minLength: 8)
                 if activity.projectID != nil {

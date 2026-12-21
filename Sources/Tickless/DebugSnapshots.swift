@@ -14,6 +14,8 @@ final class DemoStage {
     var activitiesByApp = false
     var search = ""
     var reportsLower = false
+    /// Overrides the timeline's colour choice, so a capture does not depend on the saved one.
+    var coloring: TimelineColoring? = DebugSnapshots.active ? .app : nil
 }
 
 /// Development aid: launched with TICKLESS_SNAPSHOT_DIR set, the app walks through its
@@ -103,8 +105,12 @@ enum DebugSnapshots {
             steps.append(TourStep(caption: pointing, seconds: 1.0, settle: 0.5) { _, stage in stage.hoverHour = hour })
         }
         steps += [
-            TourStep(caption: "Open a block to see every window and tab inside it.", seconds: 3.0) { _, stage in
+            TourStep(caption: "Colour the day by app, or by project.", seconds: 2.6, settle: 0.6) { _, stage in
                 stage.hoverHour = nil
+                stage.coloring = .project
+            },
+            TourStep(caption: "Open a block to see every window and tab inside it.", seconds: 3.0) { _, stage in
+                stage.coloring = .app
                 stage.openBlocks = true
             },
             TourStep(caption: "The same day four ways: websites, apps, windows and keywords.", seconds: 3.4, settle: 1.4) { model, stage in
