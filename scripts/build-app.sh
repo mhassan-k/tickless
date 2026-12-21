@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="${CONFIG:-release}"
-VERSION="0.2.1"
+VERSION="0.2.2"
 APP="${APP:-build/Tickless.app}"
 
 rm -rf "$APP"
