@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://github.com/mhassan-k/tickless/releases/latest/download/Tickless.dmg"><b>Download Tickless for Mac</b></a><br>
-  <sub>1.5 MB disk image · macOS 14 or later · <a href="https://github.com/mhassan-k/tickless/releases">all releases</a></sub>
+  <sub>2.3 MB disk image · macOS 14 or later · <a href="https://github.com/mhassan-k/tickless/releases">all releases</a></sub>
 </p>
 
 Or install it from Terminal with one line:
