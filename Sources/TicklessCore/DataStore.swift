@@ -84,6 +84,15 @@ public final class DataStore {
                 try seedStarterProjects()
             }
         }
+        if version < 2 {
+            // Ignored time stays in the file so it can be restored, but nothing reads it as tracked.
+            try db.transaction {
+                try db.exec("""
+                ALTER TABLE activities ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 2;
+                """)
+            }
+        }
     }
 
     /// A small editable starting set, so the first day of tracking is already sorted.
@@ -237,8 +246,14 @@ public final class DataStore {
         }
     }
 
-    public func extendActivity(id: Int64, end: Double) {
-        write { try db.run("UPDATE activities SET end=? WHERE id=?", [end, id]) }
+    /// Moves an activity's end. Returns false when the row is gone or was ignored meanwhile,
+    /// so the recorder starts a fresh row instead of growing one the user set aside.
+    @discardableResult
+    public func extendActivity(id: Int64, end: Double) -> Bool {
+        read(false) {
+            try db.run("UPDATE activities SET end=? WHERE id=? AND ignored=0", [end, id])
+            return db.changes > 0
+        }
     }
 
     public func deleteActivity(id: Int64) {
@@ -259,7 +274,7 @@ public final class DataStore {
     public func activities(from: Double, to: Double) -> [Activity] {
         read([]) {
             try db.query(
-                "SELECT id, start, end, bundle_id, app, title, url, path, project_id, manual FROM activities WHERE start < ? AND end > ? ORDER BY start, id",
+                "SELECT id, start, end, bundle_id, app, title, url, path, project_id, manual FROM activities WHERE start < ? AND end > ? AND ignored=0 ORDER BY start, id",
                 [to, from]
             ) {
                 Activity(id: $0.int(0), start: $0.double(1), end: $0.double(2), bundleID: $0.text(3), app: $0.text(4),
@@ -272,7 +287,7 @@ public final class DataStore {
     public func trackedSeconds(from: Double, to: Double) -> Double {
         read(0) {
             try db.query(
-                "SELECT COALESCE(SUM(MIN(end, ?) - MAX(start, ?)), 0) FROM activities WHERE start < ? AND end > ?",
+                "SELECT COALESCE(SUM(MIN(end, ?) - MAX(start, ?)), 0) FROM activities WHERE start < ? AND end > ? AND ignored=0",
                 [to, from, to, from]
             ) { $0.double(0) }.first ?? 0
         }
@@ -315,6 +330,35 @@ public final class DataStore {
             try db.transaction {
                 for id in ids { try db.run("DELETE FROM activities WHERE id=?", [id]) }
             }
+        }
+    }
+
+    /// Sets activities aside: they leave every list, total and report, and can be restored.
+    public func ignoreActivities(ids: [Int64]) {
+        setIgnored(ids, true)
+    }
+
+    /// Brings ignored activities back.
+    public func restoreActivities(ids: [Int64]) {
+        setIgnored(ids, false)
+    }
+
+    private func setIgnored(_ ids: [Int64], _ ignored: Bool) {
+        write {
+            try db.transaction {
+                for id in ids { try db.run("UPDATE activities SET ignored=? WHERE id=?", [ignored ? 1 : 0, id]) }
+            }
+        }
+    }
+
+    /// The ignored activities overlapping [from, to), and the seconds they cover inside it.
+    public func ignoredActivities(from: Double, to: Double) -> (ids: [Int64], seconds: Double) {
+        read(([], 0)) {
+            let rows = try db.query(
+                "SELECT id, MIN(end, ?) - MAX(start, ?) FROM activities WHERE start < ? AND end > ? AND ignored=1 ORDER BY start, id",
+                [to, from, to, from]
+            ) { ($0.int(0), $0.double(1)) }
+            return (rows.map(\.0), rows.map(\.1).reduce(0, +))
         }
     }
 

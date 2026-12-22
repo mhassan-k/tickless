@@ -22,6 +22,8 @@ struct DayView: View {
     @State private var blocks: [Block] = []
     @State private var report = Report()
     @State private var draft: EntryDraft?
+    /// Time set aside on this day with Ignore, so it can be restored.
+    @State private var ignored: (ids: [Int64], seconds: Double) = ([], 0)
 
     private struct LoadKey: Equatable {
         let day: Date
@@ -96,6 +98,7 @@ struct DayView: View {
         entries = model.store.entries(from: from, to: to)
         let segments = Timeline.segments(activities: activities, entries: entries, from: from, to: to)
         blocks = Timeline.blocks(from: segments)
+        ignored = model.store.ignoredActivities(from: from, to: to)
         report = Report.build(segments: segments, tree: model.tree, from: from, to: to)
         var seconds: [String: Double] = [:]
         var names: [String: String] = [:]
@@ -206,7 +209,12 @@ struct DayView: View {
         let shown = blocks.filter { $0.active >= 60 }
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel("Tracked automatically")
-            if shown.isEmpty {
+            if shown.isEmpty && !ignored.ids.isEmpty {
+                Text("Everything tracked on this day is ignored.")
+                    .foregroundStyle(Brand.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card(padding: 16)
+            } else if shown.isEmpty {
                 Text(isToday
                      ? "Nothing yet. Keep working: Tickless records what is in front and groups it here."
                      : "Nothing was tracked on this day.")
@@ -216,21 +224,43 @@ struct DayView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(shown) { block in
-                        BlockRow(block: block) {
+                        BlockRow(block: block, createEntry: {
                             draft = EntryDraft(start: block.start, end: block.end, projectID: block.projectID,
                                                title: block.topTitles.first?.title ?? block.topApps.first?.name ?? "")
-                        }
+                        }, ignore: { model.ignoreActivities(block.activityIDs) })
                         if block.id != shown.last?.id { Hairline() }
                     }
                 }
                 .card()
                 if shown.count < blocks.count {
-                    Text("\(blocks.count - shown.count) stretches under a minute are not listed; they still count in totals.")
+                    Text(shortNote(blocks.count - shown.count))
                         .font(.caption)
                         .foregroundStyle(Brand.muted)
                 }
             }
+            if !ignored.ids.isEmpty { ignoredNote }
         }
+    }
+
+    private func shortNote(_ count: Int) -> String {
+        count == 1
+            ? "1 stretch under a minute is not listed. It still counts in totals."
+            : "\(count) stretches under a minute are not listed. They still count in totals."
+    }
+
+    /// How much was ignored on this day, with a way to bring it back.
+    private var ignoredNote: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "eye.slash").foregroundStyle(Brand.muted)
+            Text("\(ignored.seconds < 60 ? "Under a minute" : Format.duration(ignored.seconds)) ignored on this day. It is left out of every total and report.")
+                .foregroundStyle(Brand.muted)
+            Button { model.restoreActivities(ignored.ids) } label: {
+                Text("Restore").underline().foregroundStyle(Brand.ink)
+            }
+                .buttonStyle(.plain)
+                .help("Count the ignored time again")
+        }
+        .font(.caption)
     }
 
     @ViewBuilder
@@ -286,6 +316,7 @@ private struct BlockRow: View {
     @Environment(AppModel.self) private var model
     let block: Block
     let createEntry: () -> Void
+    let ignore: () -> Void
     @State private var open = false
 
     private struct Item: Identifiable {
@@ -328,6 +359,9 @@ private struct BlockRow: View {
                 .buttonStyle(.brandIcon)
                 .help(open ? "Hide what was in front" : "Show the windows and tabs in this block")
                 .accessibilityLabel(open ? "Hide details" : "Show details")
+                Button("Ignore", action: ignore)
+                    .buttonStyle(.brandSecondary)
+                    .help("Leave this stretch out of your totals and reports. You can restore it from this day.")
                 Button("Create entry", action: createEntry)
                     .buttonStyle(.brandSecondary)
             }

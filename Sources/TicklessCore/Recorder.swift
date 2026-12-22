@@ -39,9 +39,13 @@ public final class ActivityRecorder {
             let crossedMidnight = c.start < midnight
             if c.key == key && contiguous && !crossedMidnight {
                 c.lastSeen = sample.time
-                current = c
-                store.extendActivity(id: c.id, end: sample.time)
-                return false
+                if store.extendActivity(id: c.id, end: sample.time) {
+                    current = c
+                    return false
+                }
+                // The row was ignored while it was still growing: what follows starts a new one.
+                current = nil
+                return startRow(sample, at: sample.time, key: key)
             }
             if contiguous && crossedMidnight {
                 // Rows never span midnight: finish the old one there and continue after it.
@@ -53,6 +57,10 @@ public final class ActivityRecorder {
             current = nil
         }
 
+        return startRow(sample, at: start, key: key)
+    }
+
+    private func startRow(_ sample: Sample, at start: Double, key: String) -> Bool {
         let id = store.insertActivity(start: start, end: sample.time, sample: sample,
                                       projectID: engine.project(for: sample))
         current = Current(id: id, key: key, start: start, lastSeen: sample.time)

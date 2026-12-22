@@ -393,6 +393,17 @@ final class AppModel {
         dataChanged()
     }
 
+    /// Takes activities out of every total, list and report. They can be restored from the day.
+    func ignoreActivities(_ ids: [Int64]) {
+        store.ignoreActivities(ids: ids)
+        dataChanged()
+    }
+
+    func restoreActivities(_ ids: [Int64]) {
+        store.restoreActivities(ids: ids)
+        dataChanged()
+    }
+
     // MARK: - Entries
 
     func save(_ draft: EntryDraft) {
