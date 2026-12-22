@@ -65,6 +65,12 @@ struct DayView: View {
         return (lo, max(hi, lo + 3600))
     }
 
+    /// Zoom asked for by a self-capture run. Unused in normal runs.
+    private func stageZoom(_ hours: ClosedRange<Double>?) {
+        guard DebugSnapshots.active else { return }
+        zoom = hours.map { TimeWindow(lo: from + $0.lowerBound * 3600, hi: from + $0.upperBound * 3600) }
+    }
+
     private var fitWindow: TimeWindow { TimeWindow(lo: visible.lo, hi: visible.hi) }
 
     /// What the strip shows: the zoomed stretch, kept inside the day, or the whole day.
@@ -125,11 +131,8 @@ struct DayView: View {
         }
         .task(id: LoadKey(day: day, revision: model.revision)) { load() }
         .onChange(of: day) { zoom = nil }
-        .onAppear {
-            if let hours = DemoStage.shared.zoomHours {
-                zoom = TimeWindow(lo: from + hours.lowerBound * 3600, hi: from + hours.upperBound * 3600)
-            }
-        }
+        .onAppear { stageZoom(DemoStage.shared.zoomHours) }
+        .onChange(of: DemoStage.shared.zoomHours) { _, hours in stageZoom(hours) }
         .sheet(item: $draft) { EntryEditor(draft: $0) }
     }
 

@@ -115,8 +115,17 @@ enum DebugSnapshots {
             steps.append(TourStep(caption: pointing, seconds: 1.0, settle: 0.5) { _, stage in stage.hoverHour = hour })
         }
         steps += [
-            TourStep(caption: "Colour the day by app, or by project.", seconds: 2.6, settle: 0.6) { _, stage in
+            TourStep(caption: "Pinch, or press Command plus, to zoom into any part of the day.", seconds: 2.6, settle: 0.8) { _, stage in
                 stage.hoverHour = nil
+                stage.zoomHours = 9.0...11.5
+            },
+            TourStep(caption: "Closer in, the labels count every five minutes.", seconds: 3.0, settle: 0.8) { _, stage in
+                stage.zoomHours = 9.75...10.75
+                stage.hoverHour = 10.2
+            },
+            TourStep(caption: "Colour the day by app, or by project.", seconds: 2.6, settle: 0.8) { _, stage in
+                stage.hoverHour = nil
+                stage.zoomHours = nil
                 stage.coloring = .project
             },
             TourStep(caption: "Open a block to see every window and tab inside it.", seconds: 3.0) { _, stage in
