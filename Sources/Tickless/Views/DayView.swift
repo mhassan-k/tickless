@@ -19,6 +19,8 @@ struct DayView: View {
     @State private var day = Clock.startOfDay(Date())
     @State private var activities: [Activity] = []
     @State private var entries: [TimeEntry] = []
+    /// Focus rounds on this day, drawn as a band under the activity lane.
+    @State private var focusRounds: [FocusSession] = []
     @State private var blocks: [Block] = []
     @State private var report = Report()
     @State private var draft: EntryDraft?
@@ -107,7 +109,7 @@ struct DayView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     TimelineStrip(lo: shownWindow.lo, hi: shownWindow.hi, dayStart: from,
-                                  activities: activities, entries: entries,
+                                  activities: activities, entries: entries, focus: focusRounds,
                                   showNow: isToday,
                                   zoomed: isZoomed,
                                   color: laneColor,
@@ -142,6 +144,7 @@ struct DayView: View {
     private func load() {
         activities = model.store.activities(from: from, to: to)
         entries = model.store.entries(from: from, to: to)
+        focusRounds = model.store.focusSessions(from: from, to: to)
         let segments = Timeline.segments(activities: activities, entries: entries, from: from, to: to)
         blocks = Timeline.blocks(from: segments)
         ignored = model.store.ignoredActivities(from: from, to: to)
@@ -233,6 +236,17 @@ struct DayView: View {
         HStack(spacing: 12) {
             ViewThatFits(in: .horizontal) {
                 ForEach([8, 6, 5, 4, 3, 2, 1], id: \.self) { legendItems(limit: $0) }
+            }
+            if !focusRounds.isEmpty {
+                HStack(spacing: 6) {
+                    Capsule().fill(Brand.ink).frame(width: 14, height: 4)
+                    Text("Focus").foregroundStyle(Brand.muted)
+                    Text(Format.duration(focusRounds.reduce(0) { $0 + $1.focused }))
+                        .font(Brand.mono(12, .medium))
+                }
+                .font(.caption)
+                .fixedSize()
+                .help("Focus rounds from the Focus timer")
             }
             Spacer(minLength: 0)
             zoomControls
@@ -579,6 +593,7 @@ struct TimelineStrip: View {
     let dayStart: Double
     let activities: [Activity]
     let entries: [TimeEntry]
+    let focus: [FocusSession]
     let showNow: Bool
     let zoomed: Bool
     /// The lane colour of an activity, and its app's colour when the lane is coloured by app.
@@ -600,7 +615,10 @@ struct TimelineStrip: View {
     private let entryHeight: CGFloat = 26
     private let activityTop: CGFloat = 54
     private let activityHeight: CGFloat = 40
-    private var height: CGFloat { activityTop + activityHeight }
+    private var focusTop: CGFloat { activityTop + activityHeight + 5 }
+    private let focusHeight: CGFloat = 4
+    /// The focus band takes room only on days that have focus rounds.
+    private var height: CGFloat { focus.isEmpty ? activityTop + activityHeight : focusTop + focusHeight }
 
     private func snap(_ t: Double) -> Double { (t / 300).rounded() * 300 }
 
@@ -768,6 +786,20 @@ struct TimelineStrip: View {
             clip.fill(Path(rect), with: .color(color(activity)))
         }
 
+        // Focus rounds: solid ink when finished, an outline when stopped early.
+        for round in focus {
+            let start = max(round.start, lo), end = min(round.end, hi)
+            guard end > start else { continue }
+            let rect = CGRect(x: CGFloat(start - lo) * scale, y: focusTop,
+                              width: max(2, CGFloat(end - start) * scale), height: focusHeight)
+            let shape = Path(roundedRect: rect, cornerRadius: focusHeight / 2)
+            if round.completed {
+                context.fill(shape, with: .color(Brand.ink))
+            } else {
+                context.stroke(shape, with: .color(Brand.ink.opacity(0.6)), lineWidth: 1)
+            }
+        }
+
         if showNow {
             let now = Date().timeIntervalSince1970
             if now >= lo && now <= hi {
@@ -801,6 +833,9 @@ struct TimelineStrip: View {
         var parts = [Clock.time(hover)]
         if let entry = entries.last(where: { $0.start <= hover && hover < $0.end }) {
             parts.append("Entry: " + (entry.title.isEmpty ? model.tree.name(entry.projectID) : entry.title))
+        }
+        if let round = focus.last(where: { $0.start <= hover && hover < $0.end }) {
+            parts.append("Focus" + (round.intent.isEmpty ? "" : ": " + round.intent))
         }
         if !activities.contains(where: { $0.start <= hover && hover < $0.end }), parts.count == 1 {
             parts.append("nothing tracked")

@@ -58,7 +58,12 @@ struct TicklessApp: App {
             MenuBarView().environment(model)
         } label: {
             Label {
-                Text(MenuBarView.short(model.todaySeconds))
+                // While a focus round or break runs, the menu bar counts it down instead.
+                if model.focus.isRunning {
+                    Text(FocusClock.countdown(model.focus.remaining)).monospacedDigit()
+                } else {
+                    Text(MenuBarView.short(model.todaySeconds))
+                }
             } icon: {
                 Image(nsImage: Brand.menuBarImage(counting: counting))
             }
@@ -90,6 +95,7 @@ struct MenuBarView: View {
             TrackerStatusView()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(padding: 12)
+            FocusPanel()
             HStack(spacing: 8) {
                 Button(model.paused ? "Resume tracking" : "Pause tracking") {
                     model.setPaused(!model.paused)
@@ -115,6 +121,57 @@ struct MenuBarView: View {
         .padding(16)
         .frame(width: 300)
         .background(Brand.paper)
+    }
+}
+
+/// The focus timer in the menu bar panel: a start button, or the round under way.
+struct FocusPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        let focus = model.focus!
+        if let phase = focus.phase {
+            HStack(spacing: 12) {
+                FocusDial(remaining: 1 - focus.progress,
+                          style: focus.isPaused ? .paused : (phase.isBreak ? .onBreak : .live))
+                    .frame(width: 30, height: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    SectionLabel(focus.isPaused ? "\(phase.label) · paused" : phase.label)
+                    Text(FocusClock.countdown(focus.remaining))
+                        .font(Brand.mono(20, .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(focus.isPaused ? Brand.muted : Brand.ink)
+                }
+                Spacer()
+                Button { focus.togglePause() } label: {
+                    Image(systemName: focus.isPaused ? "play.fill" : "pause.fill")
+                }
+                .buttonStyle(.brandIcon)
+                .help(focus.isPaused ? "Resume" : "Pause")
+                Button { phase.isBreak ? focus.skipBreak() : focus.stop() } label: {
+                    Image(systemName: phase.isBreak ? "forward.end.fill" : "stop.fill")
+                }
+                .buttonStyle(.brandIcon)
+                .help(phase.isBreak ? "Skip break" : "Stop this round")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(padding: 12)
+        } else {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    SectionLabel("Focus")
+                    Text("\(focus.plan.focusMinutes) minute round")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Brand.ink)
+                }
+                Spacer()
+                Button("Start focus") { focus.startFocus() }
+                    .buttonStyle(.brandSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(padding: 12)
+        }
     }
 }
 

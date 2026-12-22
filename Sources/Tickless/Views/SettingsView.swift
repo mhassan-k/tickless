@@ -171,7 +171,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .onPaper()
         }
-        .confirmationDialog("Erase all recorded activity and time entries?", isPresented: $confirmErase) {
+        .confirmationDialog("Erase all recorded activity, time entries and focus rounds?", isPresented: $confirmErase) {
             Button("Erase everything recorded", role: .destructive) { model.eraseRecordedData() }
         } message: {
             Text("Projects, rules and settings are kept. This cannot be undone.")
