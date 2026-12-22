@@ -4,10 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tickless: time tracking with nothing to start or stop</title>
-  <meta name="description" content="Tickless is a free, open source time tracker for macOS. It records what is in front, files it under your projects, and keeps every second on your Mac.">
+  <meta name="description" content="Tickless is a free, open source time tracker for macOS. It records what is in front, files it under your projects, and keeps your time on your Mac.">
   <meta property="og:title" content="Tickless">
-  <meta property="og:description" content="Time tracking for macOS with nothing to start and nothing to stop.">
+  <meta property="og:description" content="Time tracking for macOS with nothing to start and nothing to stop. Free and open source.">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tickless">
+  <meta property="og:url" content="https://mhassan-k.github.io/tickless/">
+  <meta property="og:image" content="https://mhassan-k.github.io/tickless/assets/social-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Tickless, time tracking with nothing to start and nothing to stop. The timeline of a working day is beside the words.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -25,7 +32,7 @@
         <a href="pricing.html">Pricing</a>
         <a href="roadmap.html">Roadmap</a>
         <a href="https://github.com/mhassan-k/tickless">GitHub</a>
-        <a class="btn small" href="https://github.com/mhassan-k/tickless/releases/latest">Download</a>
+        <a class="btn small" href="#install">Download</a>
       </nav>
     </div>
   </header>
@@ -35,24 +42,71 @@
       <div class="wrap">
         <p class="label"><span class="status live">Available now</span><span>Free for macOS 14 or later</span></p>
         <h1>Time tracking with nothing to start and nothing to stop.</h1>
-        <p class="lede">Tickless sits in the menu bar and writes down what you actually did. Your rules turn that into projects. Every second stays on your Mac.</p>
+        <p class="lede">Tickless sits in the menu bar and writes down what you actually did. Your rules turn that into projects. Your time is stored on your Mac, with no account.</p>
         <div class="actions">
-          <a class="btn" href="https://github.com/mhassan-k/tickless/releases/latest">Download for Mac</a>
+          <a class="btn" href="#install">Download for Mac</a>
           <a class="btn secondary" href="pricing.html">See the plans</a>
         </div>
-        <p class="fine mono muted">2.6 MB disk image · MIT licence · no account · no limits</p>
+        <p class="fine mono muted">3.3 MB disk image · MIT licence · no account · no limits</p>
       </div>
     </div>
 
-    <section class="hero-shot">
+    <section class="hero-shot" aria-label="Product tour">
       <div class="wrap">
-        <figure class="shot">
-          <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="assets/timeline-dark.png">
-            <img src="assets/timeline.png" width="2480" height="1640" alt="The Tickless timeline. A morning is drawn as a strip with one colour per app, with focus rounds marked underneath, and a card shows the Xcode file that was in front at 10:15.">
-          </picture>
-          <figcaption>The timeline. Point at any moment to see the window or tab that was in front. The data in these pictures is made up.</figcaption>
-        </figure>
+        <div class="tour" data-tour>
+          <div class="tour-tabs">
+            <button type="button" aria-pressed="true"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="40"/><circle class="fill" cx="50" cy="50" r="13" pathLength="100"/></svg>Your day</button>
+            <button type="button" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="40"/><circle class="fill" cx="50" cy="50" r="13" pathLength="100"/></svg>Where it went</button>
+            <button type="button" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="40"/><circle class="fill" cx="50" cy="50" r="13" pathLength="100"/></svg>The bill</button>
+            <button type="button" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="40"/><circle class="fill" cx="50" cy="50" r="13" pathLength="100"/></svg>The pattern</button>
+            <button type="button" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="40"/><circle class="fill" cx="50" cy="50" r="13" pathLength="100"/></svg>Focus</button>
+            <button type="button" aria-pressed="false"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="40"/><circle class="fill" cx="50" cy="50" r="13" pathLength="100"/></svg>Assistants</button>
+          </div>
+          <div class="tour-window">
+            <div class="tour-stage">
+              <div class="tour-camera">
+              <picture class="on">
+                <source media="(prefers-color-scheme: dark)" srcset="assets/tour/timeline-dark.webp">
+                <img src="assets/tour/timeline.webp" width="2480" height="1640" alt="The Tickless timeline. A morning is drawn as a strip with one colour per app, and a card shows the Xcode file that was in front at 10:15.">
+              </picture>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/tour/activities-dark.webp">
+                <img src="assets/tour/activities.webp" width="2480" height="1640" loading="lazy" alt="The Activities screen, with time grouped into websites, applications, windows and keywords.">
+              </picture>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/tour/entries-dark.webp">
+                <img src="assets/tour/entries.webp" width="2480" height="1640" loading="lazy" alt="The Time Entries screen, a table with project, hours, amount and a status of not billable, billable, billed or paid.">
+              </picture>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/tour/reports-dark.webp">
+                <img src="assets/tour/reports.webp" width="2480" height="1640" loading="lazy" alt="The Reports screen, with hours per day, time of day and days of the week.">
+              </picture>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/tour/focus-dark.webp">
+                <img src="assets/tour/focus.webp" width="2480" height="1640" loading="lazy" alt="The Focus screen during a round, with 17 minutes left. The countdown is drawn as the Tickless mark.">
+              </picture>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/tour/assistants-dark.webp">
+                <img src="assets/tour/assistants.webp" width="2480" height="1640" loading="lazy" alt="The Integrations screen, with the switch for outside assistants turned on.">
+              </picture>
+              </div>
+            </div>
+            <div class="tour-foot">
+              <div class="tour-captions">
+              <p>The day records itself. Point at any moment to see the window or tab that was in front.</p>
+              <p hidden>The same day four ways: websites, apps, windows and keywords. Any row can become a rule.</p>
+              <p hidden>Tracked time becomes entries with a project, a rate and a billing status. Export them to CSV.</p>
+              <p hidden>Hours per day by project, your busiest hour, and how the week was split.</p>
+              <p hidden>A focus timer if you want one. Each round shows where the time went.</p>
+              <p hidden>Let Claude, Codex or Gemini answer questions about your time. Off until you switch it on.</p>
+              </div>
+              <button type="button" class="tour-toggle" aria-label="Pause the tour">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path class="pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="play" d="M4.5 2.5v11l9-5.5z"/></svg>
+              </button>
+            </div>
+          </div>
+          <p class="tour-note">The data in these pictures is made up.</p>
+        </div>
       </div>
     </section>
 
@@ -103,7 +157,7 @@
         <div class="section-head">
           <span class="status live">In the free app today</span>
           <h2>What it does.</h2>
-          <p>All of this is free and open source. It needs no account, it has no limits, and it never leaves your Mac.</p>
+          <p>All of this is free and open source. It needs no account and it has no limits. Your time stays on your Mac unless you turn on an AI feature that sends some of it.</p>
         </div>
 
         <div class="grid">
@@ -133,7 +187,7 @@
           </div>
           <div class="cell">
             <h3>It answers questions about your time</h3>
-            <p>Connect Claude, Codex or the Gemini CLI and ask what you worked on this week. It is off until you turn it on, and read only until you say otherwise.</p>
+            <p>Ask in the app with your own key for Claude, OpenAI or Gemini. Or connect Claude, Codex or the Gemini CLI. Both are off until you turn them on.</p>
           </div>
           <div class="cell">
             <h3>It writes the summary for you</h3>
@@ -149,48 +203,35 @@
           </div>
         </div>
 
-        <div class="shot-pair" style="margin-top: 28px">
-          <figure class="shot">
-            <img src="assets/activities.png" width="2480" height="1640" loading="lazy" alt="The Activities screen, with time grouped into websites, applications, windows and keywords.">
-            <figcaption>Where the day went.</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/reports.png" width="2480" height="2040" loading="lazy" alt="The Reports screen, with hours per day, time of day, days of the week, and totals by project and by app.">
-            <figcaption>Where the week went.</figcaption>
-          </figure>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="label">Install</span>
+          <h2>Set it up once. Then forget about it.</h2>
+          <p>Tickless is not notarized by Apple yet, so macOS warns you the first time you open a copy from the browser. The steps below cover it. The code is <a href="https://github.com/mhassan-k/tickless">open to read</a>.</p>
         </div>
 
-        <div class="shot-pair" style="margin-top: 20px">
-          <figure class="shot">
-            <img src="assets/focus.png" width="2480" height="1640" loading="lazy" alt="The Focus screen during a round, with 17 minutes left. The countdown is drawn as the Tickless mark. Below it, today's rounds show the app used most, how often apps changed, and a bar of where the time went.">
-            <figcaption>A focus round, and where each one went.</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/timeline-zoom.png" width="2480" height="1640" loading="lazy" alt="The timeline zoomed in to one hour, from 9:45 to 10:45, with a label every five minutes, focus rounds marked under the strip, and an Ignore button on each tracked stretch.">
-            <figcaption>One hour of the day, five minutes at a time.</figcaption>
-          </figure>
-        </div>
-
-        <div class="shot-pair" style="margin-top: 20px">
-          <figure class="shot">
-            <img src="assets/entries.png" width="2480" height="1640" loading="lazy" alt="The Time Entries screen, a table of entries with project, hours, amount and a status of not billable, billable, billed or paid, with totals for each status.">
-            <figcaption>Time entries, ready to bill.</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/integrations.png" width="2480" height="1640" loading="lazy" alt="The Integrations screen. The AI assistants switch is on, with connect choices for Claude Code, Claude Desktop, Codex and Gemini CLI, and a list of what an assistant can do.">
-            <figcaption>Let an assistant read your time. Off until you switch it on.</figcaption>
-          </figure>
-        </div>
-
-        <div class="shot-pair" style="margin-top: 20px">
-          <figure class="shot">
-            <img src="assets/timeline-dark.png" width="2480" height="1640" loading="lazy" alt="The timeline in dark mode.">
-            <figcaption>Dark mode has its own palette.</figcaption>
-          </figure>
-          <figure class="shot">
-            <img src="assets/focus-dark.png" width="2480" height="1640" loading="lazy" alt="The Focus screen in dark mode, during a round.">
-            <figcaption>The focus timer, in dark mode.</figcaption>
-          </figure>
+        <div class="install">
+          <div class="way">
+            <h3>Download the disk image</h3>
+            <ol>
+              <li>Open the disk image and drag Tickless onto Applications.</li>
+              <li>Open Tickless. macOS says it could not verify the app. Press Done.</li>
+              <li>Go to System Settings, then Privacy &amp; Security. Scroll down and press Open Anyway.</li>
+              <li>In Tickless, press Allow so it can read window titles.</li>
+            </ol>
+            <div class="cta"><a class="btn" href="https://github.com/mhassan-k/tickless/releases/latest/download/Tickless.dmg">Download Tickless.dmg</a></div>
+            <p class="fine mono muted">3.3 MB · macOS 14 or later · Apple silicon and Intel</p>
+          </div>
+          <div class="way">
+            <h3>Or use Terminal</h3>
+            <p>One line downloads the latest release, checks it against the published checksum and copies it into Applications. This way does not show the macOS warning.</p>
+            <pre tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/mhassan-k/tickless/main/scripts/install.sh | bash</code></pre>
+            <p>You are trusting that script, so please <a href="https://github.com/mhassan-k/tickless/blob/main/scripts/install.sh">read it first</a>. Then press Allow in Tickless so it can read window titles.</p>
+          </div>
         </div>
       </div>
     </section>
@@ -304,7 +345,7 @@
             <div class="plan-name"><h3>Free</h3><span class="status live">Available now</span></div>
             <div class="price"><span class="amount">$0</span><span class="per">forever</span></div>
             <p>The whole app on one computer.</p>
-            <div class="cta"><a class="btn" href="https://github.com/mhassan-k/tickless/releases/latest">Download for Mac</a></div>
+            <div class="cta"><a class="btn" href="#install">Download for Mac</a></div>
           </div>
           <div class="plan">
             <div class="plan-name"><h3>Pro</h3><span class="status">Planned · Q2 2027</span></div>
@@ -334,7 +375,7 @@
           <div class="cell">
             <h3>Use it for a week</h3>
             <p>Download the app and let it track a real week. That is the fastest way to find what works and what does not.</p>
-            <p><a href="https://github.com/mhassan-k/tickless/releases/latest">Download for Mac</a></p>
+            <p><a href="#install">Download for Mac</a></p>
           </div>
           <div class="cell">
             <h3>Say what is missing</h3>
@@ -371,5 +412,6 @@
   </footer>
 
   <script src="site.js"></script>
+  <script src="tour.js"></script>
 </body>
 </html>
