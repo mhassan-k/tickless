@@ -3,6 +3,11 @@ import SwiftUI
 import TicklessCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Before any window shows, so none of them flashes in the wrong colours.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated { TicklessApp.model.appearance.apply() }
+    }
+
     /// Closing the window leaves Tickless tracking from the menu bar.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -33,6 +38,7 @@ struct TicklessApp: App {
     @State private var model = TicklessApp.model
 
     init() {
+        Language.preferred.setWindowDirection()
         Brand.useNeutralAccent()
     }
 
@@ -43,7 +49,7 @@ struct TicklessApp: App {
 
     var body: some Scene {
         Window("Tickless", id: "main") {
-            RootView()
+            InChosenLanguage { RootView() }
                 .environment(model)
                 .frame(minWidth: 980, minHeight: 600)
         }
@@ -55,7 +61,7 @@ struct TicklessApp: App {
         }
 
         MenuBarExtra {
-            MenuBarView().environment(model)
+            InChosenLanguage { MenuBarView() }.environment(model)
         } label: {
             Label {
                 // While a focus round or break runs, the menu bar counts it down instead.
@@ -79,14 +85,14 @@ struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
 
     static func short(_ seconds: Double) -> String {
-        seconds < 60 ? "0m" : Format.duration(seconds)
+        L10n.total(seconds)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Wordmark(size: 15)
             VStack(alignment: .leading, spacing: 4) {
-                SectionLabel("Tracked today")
+                SectionLabel(L("Tracked today"))
                 Text(Self.short(model.todaySeconds))
                     .font(Brand.mono(34, .medium))
                     .tracking(-1)
@@ -97,12 +103,12 @@ struct MenuBarView: View {
                 .card(padding: 12)
             FocusPanel()
             HStack(spacing: 8) {
-                Button(model.paused ? "Resume tracking" : "Pause tracking") {
+                Button(model.paused ? L("Resume tracking") : L("Pause tracking")) {
                     model.setPaused(!model.paused)
                 }
                 .buttonStyle(.brandSecondary)
                 Spacer()
-                Button("Open Tickless") {
+                Button(L("Open Tickless")) {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
@@ -110,9 +116,9 @@ struct MenuBarView: View {
                 .keyboardShortcut(.defaultAction)
             }
             HStack {
-                Button("Send feedback…") { FeedbackMenuItems.show(.idea, openWindow: openWindow) }
+                Button(L("Send feedback…")) { FeedbackMenuItems.show(.idea, openWindow: openWindow) }
                 Spacer()
-                Button("Quit Tickless") { NSApp.terminate(nil) }
+                Button(L("Quit Tickless")) { NSApp.terminate(nil) }
             }
             .buttonStyle(.plain)
             .font(.caption)
@@ -137,7 +143,7 @@ struct FocusPanel: View {
                           style: focus.isPaused ? .paused : (phase.isBreak ? .onBreak : .live))
                     .frame(width: 30, height: 30)
                 VStack(alignment: .leading, spacing: 2) {
-                    SectionLabel(focus.isPaused ? "\(phase.label) · paused" : phase.label)
+                    SectionLabel(focus.isPaused ? L("\(L10n.text(phase.label)) · paused") : L10n.text(phase.label))
                     Text(FocusClock.countdown(focus.remaining))
                         .font(Brand.mono(20, .medium))
                         .monospacedDigit()
@@ -148,25 +154,25 @@ struct FocusPanel: View {
                     Image(systemName: focus.isPaused ? "play.fill" : "pause.fill")
                 }
                 .buttonStyle(.brandIcon)
-                .help(focus.isPaused ? "Resume" : "Pause")
+                .help(focus.isPaused ? L("Resume") : L("Pause"))
                 Button { phase.isBreak ? focus.skipBreak() : focus.stop() } label: {
                     Image(systemName: phase.isBreak ? "forward.end.fill" : "stop.fill")
                 }
                 .buttonStyle(.brandIcon)
-                .help(phase.isBreak ? "Skip break" : "Stop this round")
+                .help(phase.isBreak ? L("Skip break") : L("Stop this round"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(padding: 12)
         } else {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    SectionLabel("Focus")
-                    Text("\(focus.plan.focusMinutes) minute round")
+                    SectionLabel(L("Focus"))
+                    Text(L("Round length: \(L10n.count(focus.plan.focusMinutes, .minutes))"))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Brand.ink)
                 }
                 Spacer()
-                Button("Start focus") { focus.startFocus() }
+                Button(L("Start focus")) { focus.startFocus() }
                     .buttonStyle(.brandSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,20 +189,20 @@ struct TrackerStatusView: View {
     private var content: (live: Bool, label: String, title: String, detail: String) {
         switch model.trackerState {
         case .starting:
-            return (false, "Starting", "Getting ready", "")
+            return (false, L("Starting"), L("Getting ready"), "")
         case .tracking(let sample):
             let detail = sample.title.isEmpty ? hostOf(sample.url) : sample.title
-            return (true, "Recording", sample.app, detail)
+            return (true, L("Recording"), sample.app, detail)
         case .idle:
-            return (false, "Idle", "Not counting", "Until you are back")
+            return (false, L("Idle"), L("Not counting"), L("Until you are back"))
         case .paused:
-            return (false, "Paused", "Nothing is being recorded", "")
+            return (false, L("Paused"), L("Nothing is being recorded"), "")
         case .asleep:
-            return (false, "Asleep", "Screen locked or asleep", "")
+            return (false, L("Asleep"), L("Screen locked or asleep"), "")
         case .excluded:
-            return (false, "Not recorded", "On your never-track list", "")
+            return (false, L("Not recorded"), L("On your never-track list"), "")
         case .privateBrowsing:
-            return (false, "Not recorded", "Private browsing window", "")
+            return (false, L("Not recorded"), L("Private browsing window"), "")
         }
     }
 

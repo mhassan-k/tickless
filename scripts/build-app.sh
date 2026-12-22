@@ -67,6 +67,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
     <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>ar</string></array>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
@@ -76,6 +78,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+# A folder per language is what tells macOS that Tickless speaks it: the standard menus and the
+# save window follow, and Tickless can be given its own language in System Settings. The app's
+# own text is in Sources/TicklessCore/Arabic.swift; only what macOS shows for it is here.
+mkdir -p "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/ar.lproj"
+cat > "$APP/Contents/Resources/en.lproj/InfoPlist.strings" <<STRINGS
+NSAppleEventsUsageDescription = "Tickless asks your browser for the address of the page in front, so time on websites can be filed under the right project. Nothing leaves this Mac.";
+STRINGS
+cat > "$APP/Contents/Resources/ar.lproj/InfoPlist.strings" <<STRINGS
+NSAppleEventsUsageDescription = "يطلب Tickless من متصفّحك عنوان الصفحة المفتوحة، ليُصنَّف وقت المواقع ضمن المشروع الصحيح. لا يغادر أي شيء هذا الـ Mac.";
+STRINGS
 
 # The helper is signed first: the app's own signature seals everything inside the bundle.
 MCP="$APP/Contents/MacOS/tickless-mcp"

@@ -128,6 +128,12 @@ The Integrations screen copies this command with the right path. It also has the
 - Or choose Claude, OpenAI or Gemini with your own API key. Each key is kept in the macOS keychain.
 - "See what will be sent" shows the exact text first. Addresses are cut to the site name and file paths to the file name.
 
+**It fits the way you read.**
+
+- The app is in English and Arabic. Arabic runs from right to left, with its own plurals and dates.
+- It follows the light or dark setting and the language of your Mac. Settings can fix either one for Tickless alone.
+- CSV exports and what assistants read stay in English, so spreadsheets and scripts keep working.
+
 ## Checks on every push
 
 | Check | What it does |

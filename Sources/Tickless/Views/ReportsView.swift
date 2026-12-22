@@ -31,9 +31,9 @@ struct ReportsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PaneHeader(eyebrow: range.summary, title: "Reports") {
+            PaneHeader(eyebrow: range.summary, title: L("Reports")) {
                 RangeBar(range: $range)
-                Button("Export CSV…") {
+                Button(L("Export CSV…")) {
                     Exporter.save(CSV.report(report, tree: model.tree), suggestedName: "tickless-report.csv")
                 }
                 .buttonStyle(.brandSecondary)
@@ -41,8 +41,8 @@ struct ReportsView: View {
             }
 
             if report.total <= 0 {
-                EmptyState(symbol: "chart.bar", title: "Nothing tracked in this period",
-                           message: "Reports fill in on their own once there is activity to show.")
+                EmptyState(symbol: "chart.bar", title: L("Nothing tracked in this period"),
+                           message: L("Reports fill in on their own once there is activity to show."))
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -89,18 +89,18 @@ struct ReportsView: View {
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                SectionLabel("Summary")
+                SectionLabel(L("Summary"))
                 Spacer(minLength: 12)
-                Button("See what will be sent") { showingPrompt = true }
+                Button(L("See what will be sent")) { showingPrompt = true }
                     .buttonStyle(.brandSecondary)
-                Button(summary == nil ? "Write summary" : "Write again") { writeSummary() }
+                Button(summary == nil ? L("Write summary") : L("Write again")) { writeSummary() }
                     .buttonStyle(.brandPrimary)
                     .disabled(summarizing)
             }
             if summarizing {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Writing…").foregroundStyle(Brand.muted)
+                    Text(L("Writing…")).foregroundStyle(Brand.muted)
                 }
             } else if let summaryError {
                 Text(summaryError).foregroundStyle(Brand.ink).textSelection(.enabled)
@@ -112,7 +112,7 @@ struct ReportsView: View {
                     .frame(maxWidth: 720, alignment: .leading)
                 HStack(spacing: 10) {
                     Text(summaryCredit(summary)).font(.caption).foregroundStyle(Brand.muted)
-                    Button("Copy") {
+                    Button(L("Copy")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(summary.text, forType: .string)
                     }
@@ -123,8 +123,8 @@ struct ReportsView: View {
                 }
             } else {
                 Text(model.aiEngine == .device
-                     ? "A short account of this period, written on this Mac. Nothing is sent anywhere."
-                     : "A short account of this period, written by \(model.aiEngine.provider) with your own key. Only the table you can preview is sent.")
+                     ? L("A short account of this period, written on this Mac. Nothing is sent anywhere.")
+                     : L("A short account of this period, written by \(model.aiEngine.provider) with your own key. Only the table you can preview is sent."))
                     .foregroundStyle(Brand.muted)
                 if model.askReady {
                     HStack {
@@ -141,7 +141,7 @@ struct ReportsView: View {
     /// With summaries off, Ask still has a way in from here.
     private var askRow: some View {
         HStack {
-            Text("Questions about this period go to Ask Tickless.").foregroundStyle(Brand.muted)
+            Text(L("Questions about this period go to Ask Tickless.")).foregroundStyle(Brand.muted)
             Spacer()
             askButton
         }
@@ -150,14 +150,14 @@ struct ReportsView: View {
 
     /// Opens Ask with a question about this period ready to send or edit.
     private var askButton: some View {
-        Button(range.preset == .today ? "Ask about today" : "Ask about this period") {
+        Button(range.preset == .today ? L("Ask about today") : L("Ask about this period")) {
             let (from, to) = range.bounds
             let first = Date(timeIntervalSince1970: from)
             let last = Date(timeIntervalSince1970: max(from, to - 1))
-            let style = Date.FormatStyle.dateTime.day().month(.abbreviated)
-            let period = Calendar.current.isDate(first, inSameDayAs: last)
-                ? first.formatted(style) : first.formatted(style) + " to " + last.formatted(style)
-            model.ask.draft = "What stands out about my time from \(period)?"
+            let style = L10n.date.day().month(.abbreviated)
+            model.ask.draft = Calendar.current.isDate(first, inSameDayAs: last)
+                ? L("What stands out about my time on \(first.formatted(style))?")
+                : L("What stands out about my time from \(first.formatted(style)) to \(last.formatted(style))?")
             model.pane = .ask
         }
         .buttonStyle(.brandPrimary)
@@ -166,10 +166,10 @@ struct ReportsView: View {
     private func summaryCredit(_ summary: StoredSummary) -> String {
         let when = Date(timeIntervalSince1970: summary.createdAt)
         let time = Calendar.current.isDateInToday(when)
-            ? when.formatted(date: .omitted, time: .shortened)
-            : when.formatted(date: .abbreviated, time: .shortened)
-        let by = SummaryEngineKind(rawValue: summary.engine)?.modelLabel(summary.model) ?? "the model on this Mac"
-        return "Written \(time) by \(by)"
+            ? L10n.time(when)
+            : L10n.dateAndTime(when)
+        let by = SummaryEngineKind(rawValue: summary.engine)?.modelLabel(summary.model) ?? L("the model on this Mac")
+        return L("Written \(time) by \(by)")
     }
 
     private func writeSummary() {
@@ -194,16 +194,16 @@ struct ReportsView: View {
     private var tiles: some View {
         let activeDays = report.days.filter { $0.total > 0 }.count
         return HStack(spacing: 12) {
-            StatTile(title: "Tracked", value: Format.duration(report.total),
-                     detail: activeDays > 1 ? "\(Format.duration(report.total / Double(activeDays))) per active day" : "")
-            StatTile(title: "Filed under projects",
+            StatTile(title: L("Tracked"), value: L10n.duration(report.total),
+                     detail: activeDays > 1 ? L("\(L10n.duration(report.total / Double(activeDays))) per active day") : "")
+            StatTile(title: L("Filed under projects"),
                      value: Format.percent(report.assigned / report.total),
-                     detail: "\(Format.duration(report.unassigned)) unassigned")
-            StatTile(title: "Productivity",
+                     detail: L("\(L10n.duration(report.unassigned)) unassigned"))
+            StatTile(title: L("Productivity"),
                      value: report.productivity.map(Format.percent) ?? "–",
-                     detail: report.productivity == nil ? "Needs time filed under projects" : "Weighted by project ratings")
-            StatTile(title: "From time entries", value: Format.duration(report.entrySeconds),
-                     detail: "\(Format.duration(report.total - report.entrySeconds)) tracked automatically")
+                     detail: report.productivity == nil ? L("Needs time filed under projects") : L("Weighted by project ratings"))
+            StatTile(title: L("From time entries"), value: L10n.duration(report.entrySeconds),
+                     detail: L("\(L10n.duration(report.total - report.entrySeconds)) tracked automatically"))
         }
     }
 
@@ -222,10 +222,10 @@ struct ReportsView: View {
         }
         let rest = roots.dropFirst(7)
         if !rest.isEmpty {
-            out.append(Series(id: "other", name: "Other projects", color: Brand.muted, rootIDs: Set(rest.map { Optional($0.id) })))
+            out.append(Series(id: "other", name: L("Other projects"), color: Brand.muted, rootIDs: Set(rest.map { Optional($0.id) })))
         }
         if (totals[nil] ?? 0) > 0 {
-            out.append(Series(id: "none", name: "Unassigned", color: Palette.unassigned, rootIDs: [nil]))
+            out.append(Series(id: "none", name: L("Unassigned"), color: Palette.unassigned, rootIDs: [nil]))
         }
         return out
     }
@@ -250,7 +250,7 @@ struct ReportsView: View {
         let stride = max(1, report.days.count / 10)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                SectionLabel("Hours per day")
+                SectionLabel(L("Hours per day"))
                 Spacer(minLength: 12)
                 ForEach(series) { s in
                     HStack(spacing: 6) {
@@ -269,7 +269,7 @@ struct ReportsView: View {
             .chartXSelection(value: $selectedDay)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: stride)) { _ in
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated), centered: true)
+                    AxisValueLabel(format: L10n.date.day().month(.abbreviated), centered: true)
                         .font(Brand.mono(10))
                         .foregroundStyle(Brand.muted)
                 }
@@ -279,7 +279,7 @@ struct ReportsView: View {
                     AxisGridLine().foregroundStyle(Brand.track)
                     AxisValueLabel {
                         if let hours = value.as(Double.self) {
-                            Text(hours.formatted(.number.precision(.fractionLength(0...1))) + "h")
+                            Text(L("\(hours.formatted(L10n.number.precision(.fractionLength(0...1))))h"))
                                 .font(Brand.mono(10))
                                 .foregroundStyle(Brand.muted)
                         }
@@ -287,6 +287,8 @@ struct ReportsView: View {
                 }
             }
             .chartLegend(.hidden)
+            // Days run left to right in every language, as hours do on the timeline.
+            .environment(\.layoutDirection, .leftToRight)
             .frame(height: 240)
         }
         .card(padding: 18)
@@ -323,16 +325,16 @@ struct ReportsView: View {
                         ProjectDot(color: s.color)
                         Text(s.name)
                         Spacer(minLength: 12)
-                        Text(Format.duration(seconds)).font(Brand.mono(11))
+                        Text(L10n.duration(seconds)).font(Brand.mono(11))
                     }
                     .font(.caption)
                 }
             }
             Hairline()
             HStack {
-                Text("Total")
+                Text(L("Total"))
                 Spacer(minLength: 12)
-                Text(Format.duration(day.total)).font(Brand.mono(11, .medium))
+                Text(L10n.duration(day.total)).font(Brand.mono(11, .medium))
             }
             .font(.caption.weight(.medium))
         }
@@ -342,6 +344,7 @@ struct ReportsView: View {
         .background(Brand.surface, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Brand.hairline))
         .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+        .environment(\.layoutDirection, L10n.language.direction)
     }
 
     // MARK: Tables
@@ -351,7 +354,7 @@ struct ReportsView: View {
         let rows = model.tree.flattened().filter { (rolled[$0.project.id] ?? 0) > 0 }
         let unassigned = report.unassigned
         return VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("By project")
+            SectionLabel(L("By project"))
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.project.id) { index, row in
                     let seconds = rolled[row.project.id] ?? 0
@@ -360,11 +363,11 @@ struct ReportsView: View {
                     if index < rows.count - 1 || unassigned > 0 { Hairline() }
                 }
                 if unassigned > 0 {
-                    breakdownRow(indent: 0, color: Palette.unassigned, name: "Unassigned", seconds: unassigned, emphasised: true)
+                    breakdownRow(indent: 0, color: Palette.unassigned, name: L("Unassigned"), seconds: unassigned, emphasised: true)
                 }
             }
             .card()
-            Text("A project's time includes its sub-projects.")
+            Text(L("A project's time includes its sub-projects."))
                 .font(.caption)
                 .foregroundStyle(Brand.muted)
         }
@@ -379,7 +382,7 @@ struct ReportsView: View {
             ShareBar(fraction: seconds / report.total, color: color)
             Text(Format.percent(seconds / report.total)).font(Brand.mono(12))
                 .foregroundStyle(Brand.muted).frame(width: 44, alignment: .trailing)
-            Text(Format.duration(seconds)).font(Brand.mono(12, emphasised ? .medium : .regular))
+            Text(L10n.duration(seconds)).font(Brand.mono(12, emphasised ? .medium : .regular))
                 .frame(width: 76, alignment: .trailing)
         }
         .padding(.horizontal, 16)
@@ -390,9 +393,9 @@ struct ReportsView: View {
         let apps = Array(report.byApp.prefix(8))
         let top = apps.first?.seconds ?? 1
         return VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Most used apps")
+            SectionLabel(L("Most used apps"))
             if apps.isEmpty {
-                Text("Only time entries in this period.")
+                Text(L("Only time entries in this period."))
                     .foregroundStyle(Brand.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card(padding: 16)
@@ -403,7 +406,7 @@ struct ReportsView: View {
                             Text(app.app).lineLimit(1)
                             Spacer(minLength: 8)
                             ShareBar(fraction: app.seconds / top)
-                            Text(Format.duration(app.seconds)).font(Brand.mono(12)).frame(width: 76, alignment: .trailing)
+                            Text(L10n.duration(app.seconds)).font(Brand.mono(12)).frame(width: 76, alignment: .trailing)
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 9)
@@ -427,31 +430,31 @@ private struct SummaryPromptSheet: View {
 
     private var destination: String {
         engine == .device
-            ? "This stays on your Mac. The model built into macOS reads it."
-            : "This is sent to the \(engine.provider) API (\(engine.modelLabel(model) ?? model)) when you press Write summary. Nothing else is sent."
+            ? L("This stays on your Mac. The model built into macOS reads it.")
+            : L("This is sent to the \(engine.provider) API (\(engine.modelLabel(model) ?? model)) when you press Write summary. Nothing else is sent.")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                SectionLabel("What will be sent")
+                SectionLabel(L("What will be sent"))
                 Text(destination).foregroundStyle(Brand.ink)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    block("Instructions", SummaryPrompt.instructions)
-                    block("Your time", table)
+                    block(L("Instructions"), Summarizer.instructions(SummaryPrompt.instructions, for: engine))
+                    block(L("Your time"), table)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14)
             }
             .background(RoundedRectangle(cornerRadius: 8).fill(Brand.sunken))
             HStack {
-                Text("Addresses are cut to the site name. File paths are cut to the file name.")
+                Text(L("Addresses are cut to the site name. File paths are cut to the file name."))
                     .font(.caption)
                     .foregroundStyle(Brand.muted)
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(L("Done")) { dismiss() }
                     .buttonStyle(.brandPrimary)
                     .keyboardShortcut(.defaultAction)
             }

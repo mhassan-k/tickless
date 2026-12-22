@@ -126,6 +126,11 @@ public enum SummaryEngineKind: String, CaseIterable, Identifiable {
         }
     }
 
+    /// `label` in the language on screen.
+    public var shownLabel: String {
+        isCloud ? L("\(provider), with your own key") : L10n.text(label)
+    }
+
     /// The engines that send the table to a provider's API with the user's own key.
     public static let cloud: [SummaryEngineKind] = [.claude, .openai, .gemini]
     public var isCloud: Bool { Self.cloud.contains(self) }
@@ -297,27 +302,27 @@ public struct SummaryFailure: Error, Equatable, CustomStringConvertible {
     static func message(provider: String, status: Int, detail: String?) -> String {
         let reason: String
         switch status {
-        case 401: reason = "\(provider) did not accept the API key. Check it in Integrations."
-        case 403: reason = "This API key is not allowed to use that model."
-        case 404: reason = "\(provider) does not know that model. Pick another one in Integrations."
-        case 413: reason = "This period is too long to summarize in one go. Choose a shorter one."
-        case 429: reason = "Too many requests, or the account is out of credit. Wait a minute and try again."
-        case 500...599: reason = "\(provider) is busy or unavailable right now. Please try again in a minute."
-        default: reason = "\(provider) returned an error (\(status))."
+        case 401: reason = L("\(provider) did not accept the API key. Check it in Integrations.")
+        case 403: reason = L("This API key is not allowed to use that model.")
+        case 404: reason = L("\(provider) does not know that model. Pick another one in Integrations.")
+        case 413: reason = L("This period is too long to summarize in one go. Choose a shorter one.")
+        case 429: reason = L("Too many requests, or the account is out of credit. Wait a minute and try again.")
+        case 500...599: reason = L("\(provider) is busy or unavailable right now. Please try again in a minute.")
+        default: reason = L("\(provider) returned an error (\(status)).")
         }
         guard let detail, !detail.isEmpty, status != 401 else { return reason }
         return reason + "\n" + detail
     }
 
     static func unreadable(_ provider: String) -> SummaryFailure {
-        SummaryFailure("\(provider) sent a reply that could not be read. Please try again.")
+        SummaryFailure(L("\(provider) sent a reply that could not be read. Please try again."))
     }
     static func declined(_ provider: String) -> SummaryFailure {
-        SummaryFailure("\(provider) declined to summarize this period. Try a different period or model.")
+        SummaryFailure(L("\(provider) declined to summarize this period. Try a different period or model."))
     }
-    static let cutOff = SummaryFailure("The summary was cut off before it finished. Please try again.")
+    static var cutOff: SummaryFailure { SummaryFailure(L("The summary was cut off before it finished. Please try again.")) }
     static func empty(_ provider: String) -> SummaryFailure {
-        SummaryFailure("\(provider) sent back an empty summary. Please try again.")
+        SummaryFailure(L("\(provider) sent back an empty summary. Please try again."))
     }
 }
 
@@ -356,14 +361,14 @@ public enum ClaudeMessages {
             return .failure(SummaryFailure(message(forStatus: status, detail: detail)))
         }
         guard let object else {
-            return .failure(SummaryFailure("Claude sent a reply that could not be read. Please try again."))
+            return .failure(.unreadable("Claude"))
         }
         // The stop reason comes first: a declined or cut-off reply has no summary worth keeping.
         switch object["stop_reason"] as? String {
         case "refusal":
-            return .failure(SummaryFailure("Claude declined to summarize this period. Try a different period or model."))
+            return .failure(.declined("Claude"))
         case "max_tokens":
-            return .failure(SummaryFailure("The summary was cut off before it finished. Please try again."))
+            return .failure(.cutOff)
         default:
             break
         }
@@ -373,7 +378,7 @@ public enum ClaudeMessages {
             .joined(separator: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
-            return .failure(SummaryFailure("Claude sent back an empty summary. Please try again."))
+            return .failure(.empty("Claude"))
         }
         return .success(text)
     }
@@ -522,13 +527,16 @@ public enum KeyCheck {
         let code = badKey ? 401 : status
         var message = SummaryFailure.message(provider: engine.provider, status: code, detail: detail)
         if code == 401 {
-            message = "\(engine.provider) did not accept the API key. Check that you copied all of it, and that it is still active."
+            message = L("\(engine.provider) did not accept the API key. Check that you copied all of it, and that it is still active.")
         }
         return SummaryFailure(message)
     }
 }
 
 public extension SummaryPrompt {
+    /// Added when Tickless is shown in Arabic.
+    static let inArabic = "Write in Arabic. Keep the names of apps, projects, files and websites as they are in the table."
+
     /// For the notes of one time entry, from the activity recorded while it ran.
     static let notes = """
     You write the notes for one block of someone's working time, from a table their time tracker made of \

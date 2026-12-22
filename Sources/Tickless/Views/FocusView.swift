@@ -17,7 +17,7 @@ struct FocusView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(eyebrow: eyebrow, title: title,
-                       detail: "Tickless keeps tracking either way. The timer marks the stretch you mean to focus.") {}
+                       detail: L("Tickless keeps tracking either way. The timer marks the stretch you mean to focus.")) {}
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .top, spacing: 16) {
@@ -40,15 +40,15 @@ struct FocusView: View {
     // MARK: - Header
 
     private var eyebrow: String {
-        guard let phase = focus.phase else { return "Focus" }
-        return focus.isPaused ? "\(phase.label) · paused" : phase.label
+        guard let phase = focus.phase else { return L("Focus") }
+        return focus.isPaused ? "\(L10n.text(phase.label)) · paused" : L10n.text(phase.label)
     }
 
     private var title: String {
         switch focus.phase {
-        case nil: return "Ready to focus"
-        case .focus: return focus.timer?.intent.isEmpty == false ? focus.timer!.intent : "Focusing"
-        case .shortBreak, .longBreak: return "On a break"
+        case nil: return L("Ready to focus")
+        case .focus: return focus.timer?.intent.isEmpty == false ? focus.timer!.intent : L("Focusing")
+        case .shortBreak, .longBreak: return L("On a break")
         }
     }
 
@@ -57,7 +57,7 @@ struct FocusView: View {
     private var timerCard: some View {
         VStack(spacing: 18) {
             HStack(spacing: 8) {
-                SectionLabel(focus.phase?.label ?? "Next round · \(focus.plan.focusMinutes) min")
+                SectionLabel(focus.phase.map { L10n.text($0.label) } ?? L("Next round · \(L10n.count(focus.plan.focusMinutes, .minutes))"))
                 Spacer()
                 RoundDots(total: focus.roundsInCycle, done: focus.roundsDoneInCycle,
                           current: focus.phase == .focus)
@@ -72,7 +72,7 @@ struct FocusView: View {
                 .monospacedDigit()
                 .foregroundStyle(focus.isPaused ? Brand.muted : Brand.ink)
                 .contentTransition(.numericText(countsDown: true))
-                .accessibilityLabel("\(Format.duration(focus.remaining)) left")
+                .accessibilityLabel(L("\(L10n.duration(focus.remaining)) left"))
             intentRow
             controls
             if let line = liveLine {
@@ -97,16 +97,16 @@ struct FocusView: View {
         @Bindable var focus = focus
         if let timer = focus.timer {
             Text(timer.isPaused
-                 ? "Paused. The countdown waits for you."
+                 ? L("Paused. The countdown waits for you.")
                  : timer.phase == .focus
-                 ? "Ends at \(Clock.time(timer.endsAt))"
-                 : "Step away from the screen. Back at \(Clock.time(timer.endsAt)).")
+                 ? L("Ends at \(Clock.time(timer.endsAt))")
+                 : L("Step away from the screen. Back at \(Clock.time(timer.endsAt))."))
                 .font(.callout)
                 .foregroundStyle(Brand.muted)
                 .lineLimit(1)
                 .frame(height: 30)
         } else {
-            TextField("What will you work on?", text: $focus.intent)
+            TextField(L("What will you work on?"), text: $focus.intent)
                 .textFieldStyle(.plain)
                 .font(.callout)
                 .multilineTextAlignment(.center)
@@ -124,27 +124,27 @@ struct FocusView: View {
         HStack(spacing: 8) {
             switch focus.phase {
             case nil:
-                Button("Start focus") { focus.startFocus() }
+                Button(L("Start focus")) { focus.startFocus() }
                     .buttonStyle(.brandPrimary)
                     .keyboardShortcut(.return, modifiers: .command)
                 if focus.finishedRounds > 0 {
-                    Button("Take a break") { focus.startBreak() }
+                    Button(L("Take a break")) { focus.startBreak() }
                         .buttonStyle(.brandSecondary)
                 }
             case .focus:
-                Button(focus.isPaused ? "Resume" : "Pause") { focus.togglePause() }
+                Button(focus.isPaused ? L("Resume") : L("Pause")) { focus.togglePause() }
                     .buttonStyle(.brandPrimary)
                     .keyboardShortcut(.space, modifiers: [])
-                Button("5 more minutes") { focus.addFiveMinutes() }
+                Button(L("5 more minutes")) { focus.addFiveMinutes() }
                     .buttonStyle(.brandSecondary)
-                Button("Stop") { focus.stop() }
+                Button(L("Stop")) { focus.stop() }
                     .buttonStyle(.brandSecondary)
                     .keyboardShortcut(".", modifiers: .command)
             case .shortBreak, .longBreak:
-                Button(focus.isPaused ? "Resume" : "Pause") { focus.togglePause() }
+                Button(focus.isPaused ? L("Resume") : L("Pause")) { focus.togglePause() }
                     .buttonStyle(.brandPrimary)
                     .keyboardShortcut(.space, modifiers: [])
-                Button("Skip break") { focus.skipBreak() }
+                Button(L("Skip break")) { focus.skipBreak() }
                     .buttonStyle(.brandSecondary)
             }
         }
@@ -155,8 +155,8 @@ struct FocusView: View {
     private var liveLine: String? {
         guard let timer = focus.timer, timer.phase == .focus else { return nil }
         let review = FocusReview.build(from: timer.startedAt, to: min(focus.now, timer.endsAt), activities: activities)
-        guard let main = review.apps.first, review.trackedSeconds >= 30 else { return "Tickless is recording this round." }
-        return "So far: mostly \(main.name), \(Format.percent(review.mainShare)) · \(Self.switches(review.switches))"
+        guard let main = review.apps.first, review.trackedSeconds >= 30 else { return L("Tickless is recording this round.") }
+        return L("So far: mostly \(main.name), \(Format.percent(review.mainShare)) · \(Self.switches(review.switches))")
     }
 
     // MARK: - Today
@@ -165,16 +165,16 @@ struct FocusView: View {
         let done = sessions.filter(\.completed)
         let seconds = sessions.reduce(0) { $0 + $1.focused }
         return VStack(alignment: .leading, spacing: 12) {
-            SectionLabel("Focus today")
-            Text(seconds < 60 ? "0m" : Format.duration(seconds))
+            SectionLabel(L("Focus today"))
+            Text(L10n.total(seconds))
                 .font(Brand.mono(30, .medium))
                 .tracking(-1)
                 .foregroundStyle(Brand.ink)
             Hairline()
-            figure("Rounds finished", "\(done.count)")
-            figure("Stopped early", "\(sessions.count - done.count)")
-            figure("In the main app", mainShareToday.map(Format.percent) ?? "–")
-            figure("This week", weekSeconds < 60 ? "0m" : Format.duration(weekSeconds))
+            figure(L("Rounds finished"), "\(done.count)")
+            figure(L("Stopped early"), "\(sessions.count - done.count)")
+            figure(L("In the main app"), mainShareToday.map(Format.percent) ?? "–")
+            figure(L("This week"), L10n.total(weekSeconds))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 16)
@@ -204,27 +204,27 @@ struct FocusView: View {
 
     private var planCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Lengths")
-            length("Focus", \.focusMinutes, unit: "min", range: 5...180, step: 5)
-            length("Short break", \.shortBreakMinutes, unit: "min", range: 1...60, step: 1)
-            length("Long break", \.longBreakMinutes, unit: "min", range: 5...90, step: 5)
-            length("Long break after", \.roundsBeforeLongBreak, unit: "rounds", range: 2...8, step: 1)
+            SectionLabel(L("Lengths"))
+            length(L("Focus"), \.focusMinutes, unit: .minutes, range: 5...180, step: 5)
+            length(L("Short break"), \.shortBreakMinutes, unit: .minutes, range: 1...60, step: 1)
+            length(L("Long break"), \.longBreakMinutes, unit: .minutes, range: 5...90, step: 5)
+            length(L("Long break after"), \.roundsBeforeLongBreak, unit: .rounds, range: 2...8, step: 1)
             Hairline().padding(.vertical, 2)
-            toggle("Start breaks by themselves", focus.autoStartBreaks, focus.setAutoStartBreaks)
-            toggle("Start the next round by itself", focus.autoStartFocus, focus.setAutoStartFocus)
-            toggle("Play a sound at the end", focus.playsSound, focus.setPlaysSound)
+            toggle(L("Start breaks by themselves"), focus.autoStartBreaks, focus.setAutoStartBreaks)
+            toggle(L("Start the next round by itself"), focus.autoStartFocus, focus.setAutoStartFocus)
+            toggle(L("Play a sound at the end"), focus.playsSound, focus.setPlaysSound)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 16)
     }
 
-    private func length(_ label: String, _ key: WritableKeyPath<FocusPlan, Int>, unit: String,
+    private func length(_ label: String, _ key: WritableKeyPath<FocusPlan, Int>, unit: L10n.Noun,
                         range: ClosedRange<Int>, step: Int) -> some View {
         let value = focus.plan[keyPath: key]
         return HStack(spacing: 8) {
             Text(label).foregroundStyle(Brand.ink)
             Spacer()
-            Text("\(value) \(unit)").font(Brand.mono(12, .medium)).foregroundStyle(Brand.ink)
+            Text(L10n.count(value, unit)).font(Brand.mono(12, .medium)).foregroundStyle(Brand.ink)
             Stepper(label, value: Binding(get: { value }, set: { new in
                 var plan = focus.plan
                 plan[keyPath: key] = min(range.upperBound, max(range.lowerBound, new))
@@ -253,17 +253,17 @@ struct FocusView: View {
     private var roundsCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                SectionLabel("Today's rounds")
+                SectionLabel(L("Today's rounds"))
                 Spacer()
                 if !sessions.isEmpty {
-                    Text("Where each round went, from what Tickless recorded")
+                    Text(L("Where each round went, from what Tickless recorded"))
                         .font(.caption)
                         .foregroundStyle(Brand.muted)
                 }
             }
             .padding(.bottom, 10)
             if sessions.isEmpty {
-                Text("No rounds yet today. Start one above, and Tickless will show where the time went.")
+                Text(L("No rounds yet today. Start one above, and Tickless will show where the time went."))
                     .font(.callout)
                     .foregroundStyle(Brand.muted)
                     .padding(.vertical, 8)
@@ -287,7 +287,7 @@ struct FocusView: View {
     }
 
     static func switches(_ count: Int) -> String {
-        count == 1 ? "1 switch" : "\(count) switches"
+        L10n.count(count, .switches)
     }
 
     private func load() {
@@ -313,12 +313,12 @@ private struct RoundRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text("\(Clock.time(session.start)) – \(Clock.time(session.end))")
+            Text(Clock.range(session.start, session.end, spaced: true))
                 .font(Brand.mono(12))
                 .foregroundStyle(Brand.muted)
                 .frame(width: 150, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
-                Text(session.intent.isEmpty ? "Focus round" : session.intent)
+                Text(session.intent.isEmpty ? L("Focus round") : session.intent)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Brand.ink)
                     .lineLimit(1)
@@ -330,25 +330,25 @@ private struct RoundRow: View {
             Spacer(minLength: 12)
             RoundShareBar(review: review, total: max(1, session.end - session.start), color: color)
                 .frame(width: 150, height: 8)
-            Text(Format.duration(session.focused))
+            Text(L10n.duration(session.focused))
                 .font(Brand.mono(12, .medium))
                 .foregroundStyle(Brand.ink)
                 .frame(width: 56, alignment: .trailing)
-            StateLabel(on: session.completed, text: session.completed ? "Done" : "Stopped")
+            StateLabel(on: session.completed, text: session.completed ? L("Done") : L("Stopped"))
                 .font(.caption)
                 .frame(width: 72, alignment: .leading)
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
         .contextMenu {
-            Button("Delete this round", role: .destructive, action: onDelete)
+            Button(L("Delete this round"), role: .destructive, action: onDelete)
         }
     }
 
     private var detail: String {
-        guard let main = review.apps.first else { return "Nothing was recorded during this round" }
-        var parts = ["Mostly \(main.name), \(Format.percent(review.mainShare))", FocusView.switches(review.switches)]
-        if review.awaySeconds >= 60 { parts.append("\(Format.duration(review.awaySeconds)) away") }
+        guard let main = review.apps.first else { return L("Nothing was recorded during this round") }
+        var parts = [L("Mostly \(main.name), \(Format.percent(review.mainShare))"), FocusView.switches(review.switches)]
+        if review.awaySeconds >= 60 { parts.append(L("\(L10n.duration(review.awaySeconds)) away")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -373,7 +373,7 @@ private struct RoundShareBar: View {
             .background(Brand.track)
             .clipShape(RoundedRectangle(cornerRadius: 3))
         }
-        .help(review.apps.prefix(4).map { "\($0.name) \(Format.duration($0.seconds))" }.joined(separator: ", "))
+        .help(review.apps.prefix(4).map { "\($0.name) \(L10n.duration($0.seconds))" }.joined(separator: ", "))
         .accessibilityHidden(true)
     }
 }
@@ -395,7 +395,7 @@ struct RoundDots: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Round \(min(total, done + 1)) of \(total)")
+        .accessibilityLabel(L("Round \(min(total, done + 1)) of \(total)"))
     }
 }
 
@@ -424,6 +424,8 @@ struct FocusDial: View {
             .frame(width: side, height: side)
         }
         .accessibilityHidden(true)
+        // A clock turns the same way in every language.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private var wedgeColor: Color {

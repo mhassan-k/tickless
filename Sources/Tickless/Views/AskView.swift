@@ -8,19 +8,19 @@ struct AskView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var composing: Bool
 
-    static let suggestions = [
-        "Where did my week go?",
-        "What was I doing at 11:00?",
-        "Draft my standup for today",
-        "What is still unassigned this week?",
-    ]
+    static var suggestions: [String] { [
+        L("Where did my week go?"),
+        L("What was I doing at 11:00?"),
+        L("Draft my standup for today"),
+        L("What is still unassigned this week?"),
+    ] }
 
     var body: some View {
         let session = model.ask!
         VStack(spacing: 0) {
-            PaneHeader(eyebrow: eyebrow, title: "Ask") {
+            PaneHeader(eyebrow: eyebrow, title: L("Ask")) {
                 if !session.isEmpty {
-                    Button("New question") { session.clear() }
+                    Button(L("New question")) { session.clear() }
                         .buttonStyle(.brandSecondary)
                         .disabled(session.busy)
                 }
@@ -37,9 +37,9 @@ struct AskView: View {
     }
 
     private var eyebrow: String {
-        guard model.askReady else { return "Off" }
+        guard model.askReady else { return L("Off") }
         let engine = model.aiEngine
-        return (engine.modelLabel(model.aiModel(for: engine)) ?? engine.provider) + " · with your key"
+        return L("\(engine.modelLabel(model.aiModel(for: engine)) ?? engine.provider) · with your key")
     }
 
     // MARK: - Not set up
@@ -47,11 +47,11 @@ struct AskView: View {
     private var setup: some View {
         VStack(spacing: 14) {
             ContentUnavailableView {
-                Label("Ask about your time", systemImage: "bubble.left.and.text.bubble.right")
+                Label(L("Ask about your time"), systemImage: "bubble.left.and.text.bubble.right")
             } description: {
                 Text(setupMessage)
             }
-            Button("Open Integrations") { model.pane = .integrations }
+            Button(L("Open Integrations")) { model.pane = .integrations }
                 .buttonStyle(.brandPrimary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,12 +59,12 @@ struct AskView: View {
 
     private var setupMessage: String {
         if model.aiEngine == .device {
-            return "Ask Tickless needs Claude, OpenAI or Gemini with your own key. The model on this Mac writes summaries only."
+            return L("Ask Tickless needs Claude, OpenAI or Gemini with your own key. The model on this Mac writes summaries only.")
         }
         if !model.aiEngine.isCloud || !model.hasAIKey(for: model.aiEngine) {
-            return "Add an API key for Claude, OpenAI or Gemini in Integrations, then switch on Ask Tickless."
+            return L("Add an API key for Claude, OpenAI or Gemini in Integrations, then switch on Ask Tickless.")
         }
-        return "Switch on Ask Tickless in Integrations to ask questions such as \u{201C}where did my week go?\u{201D}"
+        return L("Switch on Ask Tickless in Integrations to ask questions such as “where did my week go?”")
     }
 
     // MARK: - The conversation
@@ -74,7 +74,7 @@ struct AskView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if session.isEmpty {
-                        Text("Ask anything about your tracked time. Tickless looks the answer up on this Mac and sends \(model.aiEngine.provider) only what answers the question.")
+                        Text(L("Ask anything about your tracked time. Tickless looks the answer up on this Mac and sends \(model.aiEngine.provider) only what answers the question."))
                             .foregroundStyle(Brand.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -84,7 +84,7 @@ struct AskView: View {
                     if session.busy {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("Looking it up…").foregroundStyle(Brand.muted)
+                            Text(L("Looking it up…")).foregroundStyle(Brand.muted)
                         }
                         .id("busy")
                     }
@@ -119,7 +119,7 @@ struct AskView: View {
             }
         case .lookups(let names):
             VStack(alignment: .leading, spacing: 5) {
-                SectionLabel(names.count == 1 ? "Looked up on this Mac" : "Looked up on this Mac · \(names.count) tools")
+                SectionLabel(names.count == 1 ? L("Looked up on this Mac") : L("Looked up on this Mac · \(L10n.count(names.count, .tools))"))
                 ForEach(Array(names.enumerated()), id: \.offset) { _, name in
                     Label(name, systemImage: "checkmark")
                         .font(.caption)
@@ -167,14 +167,14 @@ struct AskView: View {
                 }
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("Ask about your time", text: $session.draft,
-                          prompt: Text("Ask about your time…"), axis: .vertical)
+                TextField(L("Ask about your time"), text: $session.draft,
+                          prompt: Text(L("Ask about your time…")), axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...5)
                     .focused($composing)
                     .onSubmit { session.send() }
                     .padding(.vertical, 5)
-                Button("Send") { session.send() }
+                Button(L("Send")) { session.send() }
                     .buttonStyle(.brandPrimary)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(session.busy || session.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -183,7 +183,7 @@ struct AskView: View {
             .card()
             HStack(spacing: 4) {
                 Text(sentNote).font(.caption).foregroundStyle(Brand.muted)
-                Button("Change in Integrations") { model.pane = .integrations }
+                Button(L("Change in Integrations")) { model.pane = .integrations }
                     .buttonStyle(.link)
                     .font(.caption)
             }
@@ -196,10 +196,10 @@ struct AskView: View {
     }
 
     private var sentNote: String {
-        let what = model.askHideDetails
-            ? "your question and what the tools returned, without window titles, addresses or paths."
-            : "your question and what the tools returned, including window titles and addresses."
-        return "Sent to \(model.aiEngine.provider) with your key: " + what
+        let provider = model.aiEngine.provider
+        return model.askHideDetails
+            ? L("Sent to \(provider) with your key: your question and what the tools returned, without window titles, addresses or paths.")
+            : L("Sent to \(provider) with your key: your question and what the tools returned, including window titles and addresses.")
     }
 }
 
@@ -223,7 +223,7 @@ private struct ProposalCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionLabel(proposal.kind == .newEntry ? "Proposed change · New time entry" : "Proposed change · File activity")
+            SectionLabel(proposal.kind == .newEntry ? L("Proposed change · New time entry") : L("Proposed change · File activity"))
             if proposal.fields.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
@@ -236,7 +236,7 @@ private struct ProposalCard: View {
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 5) {
                     ForEach(proposal.fields, id: \.label) { field in
                         GridRow {
-                            Text(field.label).foregroundStyle(Brand.muted)
+                            Text(L10n.text(field.label)).foregroundStyle(Brand.muted)
                             HStack(spacing: 6) {
                                 if field.label == "Project", proposal.projectID != nil {
                                     ProjectDot(color: model.color(for: proposal.projectID))
@@ -262,15 +262,15 @@ private struct ProposalCard: View {
         switch card.state {
         case .pending:
             HStack(spacing: 8) {
-                Button(proposal.kind == .newEntry ? "Add entry" : "Add", action: onAdd)
+                Button(proposal.kind == .newEntry ? L("Add entry") : L("Add"), action: onAdd)
                     .buttonStyle(.brandPrimary)
-                Button("Discard", action: onDiscard)
+                Button(L("Discard"), action: onDiscard)
                     .buttonStyle(.brandSecondary)
             }
         case .added:
-            StateLabel(on: true, text: proposal.kind == .newEntry ? "Added to your time entries" : "Filed")
+            StateLabel(on: true, text: proposal.kind == .newEntry ? L("Added to your time entries") : L("Filed"))
         case .discarded:
-            StateLabel(on: false, text: "Discarded. Nothing changed.")
+            StateLabel(on: false, text: L("Discarded. Nothing changed."))
         case .failed(let reason):
             Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(Brand.ink)
         }

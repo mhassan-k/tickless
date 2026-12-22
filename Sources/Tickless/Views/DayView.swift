@@ -5,7 +5,7 @@ import TicklessCore
 enum TimelineColoring: String, CaseIterable, Identifiable {
     case app, project
     var id: String { rawValue }
-    var label: String { self == .app ? "App" : "Project" }
+    var label: String { self == .app ? L("App") : L("Project") }
 }
 
 /// One day: the timeline strip, blocks ready to turn into entries, and the day's entries.
@@ -167,27 +167,27 @@ struct DayView: View {
 
     private var header: some View {
         var parts: [String] = []
-        if let score = report.productivity { parts.append("Productivity \(Format.percent(score))") }
+        if let score = report.productivity { parts.append(L("Productivity \(Format.percent(score))")) }
         if report.total > 0 {
-            parts.append("\(Format.percent(report.assigned / report.total)) filed under projects")
+            parts.append(L("\(Format.percent(report.assigned / report.total)) filed under projects"))
         }
-        return PaneHeader(eyebrow: day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
-                          title: report.total < 60 ? "0m" : Format.duration(report.total),
+        return PaneHeader(eyebrow: day.formatted(L10n.date.weekday(.wide).day().month(.wide)),
+                          title: L10n.total(report.total),
                           titleFont: Brand.mono(40, .medium),
                           detail: parts.joined(separator: " · ")) {
-            Button { shift(-1) } label: { Image(systemName: "chevron.left") }
+            Button { shift(-1) } label: { Image(systemName: "chevron.backward") }
                 .buttonStyle(.brandIcon)
-                .help("Previous day")
-                .accessibilityLabel("Previous day")
-            Button("Today") { day = Clock.startOfDay(Date()) }
+                .help(L("Previous day"))
+                .accessibilityLabel(L("Previous day"))
+            Button(L("Today")) { day = Clock.startOfDay(Date()) }
                 .buttonStyle(.brandSecondary)
                 .disabled(isToday)
-            Button { shift(1) } label: { Image(systemName: "chevron.right") }
+            Button { shift(1) } label: { Image(systemName: "chevron.forward") }
                 .buttonStyle(.brandIcon)
-                .help("Next day")
-                .accessibilityLabel("Next day")
+                .help(L("Next day"))
+                .accessibilityLabel(L("Next day"))
                 .disabled(isToday)
-            Button("Add entry") {
+            Button(L("Add entry")) {
                 let start = isToday ? Date().timeIntervalSince1970 - 3600 : from + 9 * 3600
                 draft = EntryDraft(start: max(from, start), end: max(from, start) + 3600)
             }
@@ -206,14 +206,14 @@ struct DayView: View {
                 appSlots[key].map { (id: "a" + key, name: appNames[key] ?? key, color: Palette.color($0), seconds: seconds) }
             }
             let other = appSeconds.filter { appSlots[$0.key] == nil }.values.reduce(0, +)
-            return (items, other >= 60 ? (id: "other", name: "Other apps", color: Palette.unassigned, seconds: other) : nil)
+            return (items, other >= 60 ? (id: "other", name: L("Other apps"), color: Palette.unassigned, seconds: other) : nil)
         case .project:
             let items: [LegendItem] = report.byProject
                 .filter { $0.key != nil && $0.value >= 60 }
                 .sorted { ($0.value, $1.key ?? 0) > ($1.value, $0.key ?? 0) }
-                .map { (id: "p\($0.key ?? 0)", name: model.tree.name($0.key), color: model.color(for: $0.key), seconds: $0.value) }
+                .map { (id: "p\($0.key ?? 0)", name: model.tree.shownName($0.key), color: model.color(for: $0.key), seconds: $0.value) }
             return (items, report.unassigned >= 60
-                ? (id: "none", name: "Unassigned", color: Palette.unassigned, seconds: report.unassigned) : nil)
+                ? (id: "none", name: L("Unassigned"), color: Palette.unassigned, seconds: report.unassigned) : nil)
         }
     }
 
@@ -224,7 +224,7 @@ struct DayView: View {
                 HStack(spacing: 6) {
                     ProjectDot(color: row.color)
                     Text(row.name).foregroundStyle(Brand.muted).lineLimit(1)
-                    Text(Format.duration(row.seconds)).font(Brand.mono(11.5)).foregroundStyle(Brand.ink)
+                    Text(L10n.duration(row.seconds)).font(Brand.mono(11.5)).foregroundStyle(Brand.ink)
                 }
                 .fixedSize()
             }
@@ -240,27 +240,27 @@ struct DayView: View {
             if !focusRounds.isEmpty {
                 HStack(spacing: 6) {
                     Capsule().fill(Brand.ink).frame(width: 14, height: 4)
-                    Text("Focus").foregroundStyle(Brand.muted)
-                    Text(Format.duration(focusRounds.reduce(0) { $0 + $1.focused }))
+                    Text(L("Focus")).foregroundStyle(Brand.muted)
+                    Text(L10n.duration(focusRounds.reduce(0) { $0 + $1.focused }))
                         .font(Brand.mono(12, .medium))
                 }
                 .font(.caption)
                 .fixedSize()
-                .help("Focus rounds from the Focus timer")
+                .help(L("Focus rounds from the Focus timer"))
             }
             Spacer(minLength: 0)
             zoomControls
-            Text("Colour by").foregroundStyle(Brand.muted).fixedSize()
-            Picker("Colour by", selection: Binding(
+            Text(L("Colour by")).foregroundStyle(Brand.muted).fixedSize()
+            Picker(L("Colour by"), selection: Binding(
                 get: { coloring },
                 set: { storedColoring = $0.rawValue })) {
-                ForEach(TimelineColoring.allCases) { Text($0.label).tag($0) }
+                ForEach(L10n.inSegmentOrder(TimelineColoring.allCases)) { Text($0.label).tag($0) }
             }
             .labelsHidden()
             .pickerStyle(.segmented)
             .controlSize(.small)
             .fixedSize()
-            .help("Colour the timeline by app or by project")
+            .help(L("Colour the timeline by app or by project"))
         }
         .font(.caption)
     }
@@ -270,7 +270,7 @@ struct DayView: View {
     private var zoomControls: some View {
         HStack(spacing: 4) {
             if isZoomed {
-                Text("\(Clock.time(shownWindow.lo)) – \(Clock.time(shownWindow.hi))")
+                Text(Clock.range(shownWindow.lo, shownWindow.hi, spaced: true))
                     .font(Brand.mono(11))
                     .foregroundStyle(Brand.muted)
                     .fixedSize()
@@ -280,20 +280,20 @@ struct DayView: View {
                 .buttonStyle(.brandIcon)
                 .keyboardShortcut("-", modifiers: .command)
                 .disabled(!isZoomed)
-                .help("Zoom out (⌘−)")
-                .accessibilityLabel("Zoom out")
+                .help(L("Zoom out (⌘−)"))
+                .accessibilityLabel(L("Zoom out"))
             Button { zoom(by: 2, at: zoomAnchor) } label: { Image(systemName: "plus.magnifyingglass") }
                 .buttonStyle(.brandIcon)
                 .keyboardShortcut("=", modifiers: .command)
                 .disabled(shownWindow.span <= TimelineZoom.minSpan + 1)
-                .help("Zoom in (⌘+). Pinch on the trackpad to zoom where the pointer is.")
-                .accessibilityLabel("Zoom in")
-            Button("Fit") { zoom = nil }
+                .help(L("Zoom in (⌘+). Pinch on the trackpad to zoom where the pointer is."))
+                .accessibilityLabel(L("Zoom in"))
+            Button(L("Fit")) { zoom = nil }
                 .buttonStyle(.brandSecondary)
                 .controlSize(.small)
                 .keyboardShortcut("0", modifiers: .command)
                 .disabled(!isZoomed)
-                .help("Show the whole day (⌘0)")
+                .help(L("Show the whole day (⌘0)"))
         }
         .padding(.trailing, 8)
     }
@@ -302,16 +302,16 @@ struct DayView: View {
     private var blocksSection: some View {
         let shown = blocks.filter { $0.active >= 60 }
         VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Tracked automatically")
+            SectionLabel(L("Tracked automatically"))
             if shown.isEmpty && !ignored.ids.isEmpty {
-                Text("Everything tracked on this day is ignored.")
+                Text(L("Everything tracked on this day is ignored."))
                     .foregroundStyle(Brand.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card(padding: 16)
             } else if shown.isEmpty {
                 Text(isToday
-                     ? "Nothing yet. Keep working: Tickless records what is in front and groups it here."
-                     : "Nothing was tracked on this day.")
+                     ? L("Nothing yet. Keep working: Tickless records what is in front and groups it here.")
+                     : L("Nothing was tracked on this day."))
                     .foregroundStyle(Brand.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card(padding: 16)
@@ -338,21 +338,23 @@ struct DayView: View {
 
     private func shortNote(_ count: Int) -> String {
         count == 1
-            ? "1 stretch under a minute is not listed. It still counts in totals."
-            : "\(count) stretches under a minute are not listed. They still count in totals."
+            ? L("1 stretch under a minute is not listed. It still counts in totals.")
+            : L("\(count) stretches under a minute are not listed. They still count in totals.")
     }
 
     /// How much was ignored on this day, with a way to bring it back.
     private var ignoredNote: some View {
         HStack(spacing: 8) {
             Image(systemName: "eye.slash").foregroundStyle(Brand.muted)
-            Text("\(ignored.seconds < 60 ? "Under a minute" : Format.duration(ignored.seconds)) ignored on this day. It is left out of every total and report.")
+            Text(ignored.seconds < 60
+                 ? L("Under a minute ignored on this day. It is left out of every total and report.")
+                 : L("\(L10n.duration(ignored.seconds)) ignored on this day. It is left out of every total and report."))
                 .foregroundStyle(Brand.muted)
             Button { model.restoreActivities(ignored.ids) } label: {
-                Text("Restore").underline().foregroundStyle(Brand.ink)
+                Text(L("Restore")).underline().foregroundStyle(Brand.ink)
             }
                 .buttonStyle(.plain)
-                .help("Count the ignored time again")
+                .help(L("Count the ignored time again"))
         }
         .font(.caption)
     }
@@ -360,9 +362,9 @@ struct DayView: View {
     @ViewBuilder
     private var entriesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Time entries")
+            SectionLabel(L("Time entries"))
             if entries.isEmpty {
-                Text("Entries are time you file deliberately: a meeting away from the Mac, or tracked work you want to bill. Drag across the timeline to add one.")
+                Text(L("Entries are time you file deliberately: a meeting away from the Mac, or tracked work you want to bill. Drag across the timeline to add one."))
                     .foregroundStyle(Brand.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card(padding: 16)
@@ -371,24 +373,24 @@ struct DayView: View {
                     ForEach(entries) { entry in
                         Button { draft = EntryDraft(entry) } label: {
                             HStack(spacing: 14) {
-                                Text("\(Clock.time(entry.start))–\(Clock.time(entry.end))")
+                                Text(Clock.range(entry.start, entry.end))
                                     .font(Brand.mono(12))
                                     .foregroundStyle(Brand.muted)
                                     .frame(width: 132, alignment: .leading)
                                 ProjectDot(color: model.color(for: entry.projectID))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(entry.title.isEmpty ? "Untitled" : entry.title)
+                                    Text(entry.title.isEmpty ? L("Untitled") : entry.title)
                                         .fontWeight(.medium)
                                         .foregroundStyle(entry.title.isEmpty ? Brand.muted : Brand.ink)
                                         .lineLimit(1)
-                                    Text(model.tree.path(entry.projectID))
+                                    Text(model.tree.shownPath(entry.projectID))
                                         .font(.callout)
                                         .foregroundStyle(Brand.muted)
                                         .lineLimit(1)
                                 }
                                 Spacer(minLength: 12)
                                 StatusBadge(status: entry.billing)
-                                Text(Format.duration(entry.duration))
+                                Text(L10n.duration(entry.duration))
                                     .font(Brand.mono(13, .medium))
                                     .frame(width: 76, alignment: .trailing)
                             }
@@ -418,23 +420,23 @@ private struct DayRecap: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                SectionLabel("Recap")
+                SectionLabel(L("Recap"))
                 Spacer(minLength: 12)
                 if let recap {
-                    Button("Copy") {
+                    Button(L("Copy")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(recap.text, forType: .string)
                     }
                     .buttonStyle(.brandSecondary)
                 }
-                Button(recap == nil ? "Recap this day" : "Write again", action: write)
+                Button(recap == nil ? L("Recap this day") : L("Write again"), action: write)
                     .buttonStyle(recap == nil ? .brandPrimary : .brandSecondary)
                     .disabled(writing)
             }
             if writing {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Writing…").foregroundStyle(Brand.muted)
+                    Text(L("Writing…")).foregroundStyle(Brand.muted)
                 }
             } else if let failure {
                 Text(failure).foregroundStyle(Brand.ink).textSelection(.enabled)
@@ -446,8 +448,8 @@ private struct DayRecap: View {
                     .frame(maxWidth: 720, alignment: .leading)
             } else {
                 Text(model.aiEngine == .device
-                     ? "A short account of this day for a standup note, written on this Mac."
-                     : "A short account of this day for a standup note, written by \(model.aiEngine.provider) with your key when you press the button.")
+                     ? L("A short account of this day for a standup note, written on this Mac.")
+                     : L("A short account of this day for a standup note, written by \(model.aiEngine.provider) with your key when you press the button."))
                     .foregroundStyle(Brand.muted)
             }
         }
@@ -488,7 +490,7 @@ private struct BlockRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
-                Text("\(Clock.time(block.start))–\(Clock.time(block.end))")
+                Text(Clock.range(block.start, block.end))
                     .font(Brand.mono(12))
                     .foregroundStyle(Brand.muted)
                     .frame(width: 132, alignment: .leading)
@@ -496,31 +498,31 @@ private struct BlockRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Menu {
                         AssignMenu { model.assign(block.activityIDs, to: $0) }
-                        Button("Let rules decide") { model.letRulesDecide(block.activityIDs) }
+                        Button(L("Let rules decide")) { model.letRulesDecide(block.activityIDs) }
                     } label: {
-                        Text(model.tree.name(block.projectID))
+                        Text(model.tree.shownName(block.projectID))
                             .fontWeight(.medium)
                             .foregroundStyle(block.projectID == nil ? Brand.muted : Brand.ink)
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
-                    .help("File this block under a project")
+                    .help(L("File this block under a project"))
                     Text(summary).font(.callout).foregroundStyle(Brand.muted).lineLimit(1)
                 }
                 Spacer(minLength: 12)
-                Text(Format.duration(block.active))
+                Text(L10n.duration(block.active))
                     .font(Brand.mono(13, .medium))
                     .frame(width: 76, alignment: .trailing)
                 Button { open.toggle() } label: {
                     Image(systemName: open ? "chevron.up" : "chevron.down")
                 }
                 .buttonStyle(.brandIcon)
-                .help(open ? "Hide what was in front" : "Show the windows and tabs in this block")
-                .accessibilityLabel(open ? "Hide details" : "Show details")
-                Button("Ignore", action: ignore)
+                .help(open ? L("Hide what was in front") : L("Show the windows and tabs in this block"))
+                .accessibilityLabel(open ? L("Hide details") : L("Show details"))
+                Button(L("Ignore"), action: ignore)
                     .buttonStyle(.brandSecondary)
-                    .help("Leave this stretch out of your totals and reports. You can restore it from this day.")
-                Button("Create entry", action: createEntry)
+                    .help(L("Leave this stretch out of your totals and reports. You can restore it from this day."))
+                Button(L("Create entry"), action: createEntry)
                     .buttonStyle(.brandSecondary)
             }
             .padding(.horizontal, 16)
@@ -534,18 +536,18 @@ private struct BlockRow: View {
                             Text(item.label).lineLimit(1).truncationMode(.middle)
                             Text(item.detail).font(.caption).foregroundStyle(Brand.muted).lineLimit(1)
                             Spacer(minLength: 8)
-                            Text(Format.duration(item.seconds)).font(Brand.mono(11.5)).foregroundStyle(Brand.muted)
+                            Text(L10n.duration(item.seconds)).font(Brand.mono(11.5)).foregroundStyle(Brand.muted)
                         }
                         .font(.callout)
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
                         .contextMenu {
-                            Menu("File under") { AssignMenu { model.assign(item.activityIDs, to: $0) } }
-                            Button("Let rules decide") { model.letRulesDecide(item.activityIDs) }
+                            Menu(L("File under")) { AssignMenu { model.assign(item.activityIDs, to: $0) } }
+                            Button(L("Let rules decide")) { model.letRulesDecide(item.activityIDs) }
                         }
                     }
                     if items.count > 10 {
-                        Text("and \(items.count - 10) shorter ones")
+                        Text(L("…and \(L10n.count(items.count - 10, .shorterItems))"))
                             .font(.caption)
                             .foregroundStyle(Brand.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -668,6 +670,7 @@ struct TimelineStrip: View {
                         if let activity = activities.last(where: { $0.start <= hover && hover < $0.end }) {
                             let cardWidth = min(340, width)
                             ActivityHoverCard(activity: activity, time: hover, appColor: appColor?(activity))
+                                .environment(\.layoutDirection, L10n.language.direction)
                                 .frame(width: cardWidth, alignment: .leading)
                                 .offset(x: min(max(0, CGFloat(hover - lo) * scale - cardWidth / 2), width - cardWidth),
                                         y: height + 8)
@@ -711,6 +714,8 @@ struct TimelineStrip: View {
                 }
             }
             .frame(height: height)
+            // The strip is a clock drawn flat: it runs left to right in every language.
+            .environment(\.layoutDirection, .leftToRight)
             .onAppear { wheel.start() }
             .onDisappear { wheel.stop() }
             .zIndex(1)
@@ -725,7 +730,7 @@ struct TimelineStrip: View {
 
     private func entryChip(_ entry: TimeEntry) -> some View {
         let color = model.color(for: entry.projectID)
-        let name = entry.title.isEmpty ? model.tree.name(entry.projectID) : entry.title
+        let name = entry.title.isEmpty ? model.tree.shownName(entry.projectID) : entry.title
         return Button { onOpenEntry(entry) } label: {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 7, height: 7)
@@ -743,7 +748,7 @@ struct TimelineStrip: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("\(name) · \(Clock.time(entry.start)) – \(Clock.time(entry.end))")
+        .help(L10n.reading("\(name) · " + Clock.range(entry.start, entry.end, spaced: true)))
     }
 
     private func draw(_ context: inout GraphicsContext, size: CGSize, scale: CGFloat) {
@@ -767,7 +772,7 @@ struct TimelineStrip: View {
             if CGFloat(hi - tick) * scale >= 30 {
                 let date = Date(timeIntervalSince1970: tick)
                 let label = onHour
-                    ? date.formatted(.dateTime.hour())
+                    ? date.formatted(L10n.date.hour())
                     : Self.minuteLabel(date)
                 context.draw(Text(label).font(Brand.mono(10)).foregroundStyle(onHour ? Brand.muted : Brand.muted.opacity(0.8)),
                              at: CGPoint(x: x + 3, y: 0), anchor: .topLeading)
@@ -812,8 +817,9 @@ struct TimelineStrip: View {
         }
     }
 
-    private static let uses12Hour = (DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "")
-        .contains("a")
+    private static var uses12Hour: Bool {
+        (DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: L10n.locale) ?? "").contains("a")
+    }
 
     /// "2:15" between hour labels, with no AM or PM and no leading zero; "14:15" on a 24-hour clock.
     private static func minuteLabel(_ date: Date) -> String {
@@ -825,20 +831,20 @@ struct TimelineStrip: View {
 
     private var readout: String {
         if let drag {
-            return "New entry \(Clock.time(drag.lowerBound)) – \(Clock.time(drag.upperBound)) · \(Format.duration(drag.upperBound - drag.lowerBound))"
+            return L("New entry \(Clock.time(drag.lowerBound)) – \(Clock.time(drag.upperBound)) · \(L10n.duration(drag.upperBound - drag.lowerBound))")
         }
         guard let hover = shownHover else {
-            return "Drag across the timeline to add time by hand, for a meeting or anything away from the Mac."
+            return L("Drag across the timeline to add time by hand, for a meeting or anything away from the Mac.")
         }
         var parts = [Clock.time(hover)]
         if let entry = entries.last(where: { $0.start <= hover && hover < $0.end }) {
-            parts.append("Entry: " + (entry.title.isEmpty ? model.tree.name(entry.projectID) : entry.title))
+            parts.append(L("Entry: \(entry.title.isEmpty ? model.tree.shownName(entry.projectID) : entry.title)"))
         }
         if let round = focus.last(where: { $0.start <= hover && hover < $0.end }) {
-            parts.append("Focus" + (round.intent.isEmpty ? "" : ": " + round.intent))
+            parts.append(L("Focus") + (round.intent.isEmpty ? "" : ": " + round.intent))
         }
         if !activities.contains(where: { $0.start <= hover && hover < $0.end }), parts.count == 1 {
-            parts.append("nothing tracked")
+            parts.append(L("nothing tracked"))
         }
         return parts.joined(separator: " · ")
     }
@@ -867,7 +873,7 @@ private struct ActivityHoverCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(Clock.time(time)).font(Brand.mono(15, .medium))
                 Spacer()
-                Text("\(Clock.time(activity.start))–\(Clock.time(activity.end)) · \(Format.duration(activity.duration))")
+                Text(Clock.range(activity.start, activity.end) + " · " + L10n.duration(activity.duration))
                     .font(Brand.mono(10.5))
                     .foregroundStyle(Brand.muted)
             }
@@ -887,10 +893,10 @@ private struct ActivityHoverCard: View {
             HStack(spacing: 6) {
                 // One coloured dot per card: the app's when the lane shows apps, else the project's.
                 if appColor == nil { ProjectDot(color: model.color(for: activity.projectID)) }
-                Text(model.tree.path(activity.projectID)).lineLimit(1)
+                Text(model.tree.shownPath(activity.projectID)).lineLimit(1)
                 Spacer(minLength: 8)
                 if activity.projectID != nil {
-                    Text(activity.manual ? "filed by hand" : "filed by a rule").foregroundStyle(Brand.muted)
+                    Text(activity.manual ? L("filed by hand") : L("filed by a rule")).foregroundStyle(Brand.muted)
                 }
             }
             .font(.caption)

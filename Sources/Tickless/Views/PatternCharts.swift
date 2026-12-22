@@ -38,7 +38,7 @@ struct PatternSection: View {
         return (0..<7).map { (first + $0) % 7 }
     }
 
-    private func weekdayLabel(_ index: Int) -> String { Calendar.current.shortWeekdaySymbols[index] }
+    private func weekdayLabel(_ index: Int) -> String { L10n.calendar.shortWeekdaySymbols[index] }
 
     private func pieces(_ buckets: [(slot: String, bucket: DayPattern.Bucket)]) -> [Piece] {
         buckets.flatMap { item in
@@ -58,8 +58,8 @@ struct PatternSection: View {
     }
 
     private func describe(_ bucket: DayPattern.Bucket) -> String {
-        var text = bucket.total < 60 ? "nothing tracked" : Format.duration(bucket.total)
-        if let score = bucket.productivity { text += " · productivity \(Format.percent(score))" }
+        var text = bucket.total < 60 ? L("nothing tracked") : L10n.duration(bucket.total)
+        if let score = bucket.productivity { text += " · " + L("productivity \(Format.percent(score))") }
         return text
     }
 
@@ -68,13 +68,14 @@ struct PatternSection: View {
             return "\(hour):00–\(String(format: "%02d", (index + 1) % 24)):00 · \(describe(pattern.hours[index]))"
         }
         guard let busiest = pattern.busiestHour else { return "" }
-        return "Busiest \(String(format: "%02d", busiest)):00–\(String(format: "%02d", (busiest + 1) % 24)):00 · \(Format.duration(pattern.hours[busiest].total))"
+        let span = String(format: "%02d:00–%02d:00", busiest, (busiest + 1) % 24)
+        return L("Busiest \(span) · \(L10n.duration(pattern.hours[busiest].total))")
     }
 
     private var hoursCard: some View {
         let data = pieces((0..<24).map { (Self.hourLabels[$0], pattern.hours[$0]) })
         return VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Time of day")
+            SectionLabel(L("Time of day"))
             Text(hoursReadout).font(Brand.mono(11.5)).foregroundStyle(Brand.ink).lineLimit(1)
             chart(data, domain: Self.hourLabels, ticks: stride(from: 0, to: 24, by: 3).map { Self.hourLabels[$0] },
                   selection: $hour)
@@ -86,20 +87,20 @@ struct PatternSection: View {
     private var weekdaysReadout: String {
         let order = weekdayOrder
         if let weekday, let index = order.first(where: { weekdayLabel($0) == weekday }) {
-            return "\(Calendar.current.weekdaySymbols[index]) · \(describe(pattern.weekdays[index]))"
+            return "\(L10n.calendar.weekdaySymbols[index]) · \(describe(pattern.weekdays[index]))"
         }
         guard let best = order.max(by: { pattern.weekdays[$0].total < pattern.weekdays[$1].total }),
               pattern.weekdays[best].total > 0 else { return "" }
-        return "Busiest \(Calendar.current.weekdaySymbols[best]) · \(Format.duration(pattern.weekdays[best].total))"
+        return L("Busiest \(L10n.calendar.weekdaySymbols[best]) · \(L10n.duration(pattern.weekdays[best].total))")
     }
 
     private var weekdaysCard: some View {
         let order = weekdayOrder
         let data = pieces(order.map { (weekdayLabel($0), pattern.weekdays[$0]) })
         return VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Days of the week")
+            SectionLabel(L("Days of the week"))
             if dayCount < 7 {
-                Text("Choose seven days or more to compare weekdays.")
+                Text(L("Choose seven days or more to compare weekdays."))
                     .foregroundStyle(Brand.muted)
                     .frame(maxWidth: .infinity, minHeight: 172, alignment: .topLeading)
             } else {
@@ -132,7 +133,7 @@ struct PatternSection: View {
                 AxisGridLine().foregroundStyle(Brand.track)
                 AxisValueLabel {
                     if let hours = value.as(Double.self) {
-                        Text(hours.formatted(.number.precision(.fractionLength(0...1))) + "h")
+                        Text(L("\(hours.formatted(L10n.number.precision(.fractionLength(0...1))))h"))
                             .font(Brand.mono(10))
                             .foregroundStyle(Brand.muted)
                     }
@@ -140,6 +141,8 @@ struct PatternSection: View {
             }
         }
         .chartLegend(.hidden)
+        // Hours run left to right in every language, as on the timeline.
+        .environment(\.layoutDirection, .leftToRight)
         .frame(height: 150)
     }
 }

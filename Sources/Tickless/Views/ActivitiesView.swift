@@ -17,9 +17,9 @@ struct ActivitiesView: View {
     @State private var showAll: Set<String> = []
 
     enum Mode: String, CaseIterable, Identifiable {
-        case category = "By category"
-        case app = "By app"
+        case category, app
         var id: String { rawValue }
+        var label: String { self == .category ? L("By category") : L("By app") }
     }
 
     enum Kind { case website, app, window, keyword }
@@ -37,7 +37,7 @@ struct ActivitiesView: View {
             if !title.isEmpty { return title }
             if !url.isEmpty { return url }
             if !path.isEmpty { return (path as NSString).lastPathComponent }
-            return "No window title"
+            return L("No window title")
         }
 
         var detail: String {
@@ -70,15 +70,15 @@ struct ActivitiesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PaneHeader(eyebrow: range.summary, title: "Activities", detail: summary) {
+            PaneHeader(eyebrow: range.summary, title: L("Activities"), detail: summary) {
                 RangeBar(range: $range)
-                Button("Export CSV…") { export() }
+                Button(L("Export CSV…")) { export() }
                     .buttonStyle(.brandSecondary)
                     .disabled(groups.isEmpty)
             }
             HStack(spacing: 10) {
-                Picker("Grouping", selection: $mode) {
-                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                Picker(L("Grouping"), selection: $mode) {
+                    ForEach(L10n.inSegmentOrder(Mode.allCases)) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -86,14 +86,14 @@ struct ActivitiesView: View {
                 Spacer(minLength: 12)
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Brand.muted)
-                    TextField("Search apps, titles and addresses", text: $search)
+                    TextField(L("Search apps, titles and addresses"), text: $search)
                         .textFieldStyle(.plain)
                         .frame(width: 220)
                     if !search.isEmpty {
                         Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
                             .buttonStyle(.plain)
                             .foregroundStyle(Brand.muted)
-                            .accessibilityLabel("Clear search")
+                            .accessibilityLabel(L("Clear search"))
                     }
                 }
                 .padding(.horizontal, 9)
@@ -107,24 +107,24 @@ struct ActivitiesView: View {
 
             if groups.isEmpty {
                 EmptyState(symbol: "list.bullet.rectangle",
-                           title: search.isEmpty ? "Nothing tracked in this period" : "No matches",
+                           title: search.isEmpty ? L("Nothing tracked in this period") : L("No matches"),
                            message: search.isEmpty
-                               ? "Activity appears here on its own as you use your Mac."
-                               : "Nothing captured in this period matches “\(search)”.")
+                               ? L("Activity appears here on its own as you use your Mac.")
+                               : L("Nothing captured in this period matches “\(search)”."))
             } else if mode == .category {
                 ScrollView {
                     VStack(spacing: 12) {
                         HStack(alignment: .top, spacing: 12) {
-                            categoryCard("Websites", key: "sites", rows: breakdown.websites, hidden: breakdown.hidden.websites,
+                            categoryCard(L("Websites"), key: "sites", rows: breakdown.websites, hidden: breakdown.hidden.websites,
                                          kind: .website, empty: websitesHint)
-                            categoryCard("Applications", key: "apps", rows: breakdown.apps, hidden: 0,
+                            categoryCard(L("Applications"), key: "apps", rows: breakdown.apps, hidden: 0,
                                          kind: .app, empty: "")
                         }
                         HStack(alignment: .top, spacing: 12) {
-                            categoryCard("Windows and documents", key: "windows", rows: breakdown.windows,
+                            categoryCard(L("Windows and documents"), key: "windows", rows: breakdown.windows,
                                          hidden: breakdown.hidden.windows, kind: .window, empty: windowsHint)
-                            categoryCard("Keywords", key: "words", rows: breakdown.keywords, hidden: breakdown.hidden.keywords,
-                                         kind: .keyword, empty: "Keywords come from window titles and page addresses.")
+                            categoryCard(L("Keywords"), key: "words", rows: breakdown.keywords, hidden: breakdown.hidden.keywords,
+                                         kind: .keyword, empty: L("Keywords come from window titles and page addresses."))
                         }
                     }
                     .padding(.horizontal, 28)
@@ -141,7 +141,7 @@ struct ActivitiesView: View {
                                 itemRow(item, in: group)
                             }
                             if group.hiddenItems > 0 {
-                                Text("…and \(group.hiddenItems) shorter items")
+                                Text(L("…and \(L10n.count(group.hiddenItems, .shorterItems))"))
                                     .font(.caption)
                                     .foregroundStyle(Brand.muted)
                             }
@@ -159,15 +159,15 @@ struct ActivitiesView: View {
         .onChange(of: DemoStage.shared.search) { _, text in search = text }
         .sheet(item: $ruleDraft) { RuleEditor(draft: $0) }
         .confirmationDialog(
-            "Delete this activity from your history?",
+            L("Delete this activity from your history?"),
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
             presenting: pendingDelete
         ) { pending in
-            Button("Delete \(pending.activityIDs.count) records", role: .destructive) {
+            Button(L("Delete \(L10n.count(pending.activityIDs.count, .records))"), role: .destructive) {
                 model.deleteActivities(pending.activityIDs)
             }
         } message: { pending in
-            Text("“\(pending.label)” will be removed from this period. This cannot be undone.")
+            Text(L("“\(pending.label)” will be removed from this period. This cannot be undone."))
         }
     }
 
@@ -175,22 +175,20 @@ struct ActivitiesView: View {
 
     private var summary: String {
         guard !groups.isEmpty else { return "" }
-        var text = "\(Format.duration(total)) in \(groups.count) \(groups.count == 1 ? "app" : "apps")"
-        if !breakdown.websites.isEmpty {
-            let sites = breakdown.websites.count + breakdown.hidden.websites
-            text += " and \(sites) \(sites == 1 ? "website" : "websites")"
-        }
-        return text
+        let apps = L10n.count(groups.count, .apps)
+        guard !breakdown.websites.isEmpty else { return L("\(L10n.duration(total)) in \(apps)") }
+        let sites = L10n.count(breakdown.websites.count + breakdown.hidden.websites, .websites)
+        return L("\(L10n.duration(total)) in \(apps) and \(sites)")
     }
 
     private var websitesHint: String {
-        "No page addresses in this period. Tickless asks each browser once for the tab in front; check Privacy & Settings if you turned one down."
+        L("No page addresses in this period. Tickless asks each browser once for the tab in front; check Privacy & Settings if you turned one down.")
     }
 
     private var windowsHint: String {
         model.accessibilityGranted
-            ? "No window titles in this period."
-            : "Window titles and documents need Accessibility. Allow it in the notice at the top."
+            ? L("No window titles in this period.")
+            : L("Window titles and documents need Accessibility. Allow it in the notice at the top.")
     }
 
     private func categoryCard(_ title: String, key: String, rows: [Breakdown.Row], hidden: Int,
@@ -222,7 +220,7 @@ struct ActivitiesView: View {
             }
             if rows.count > 8 {
                 Hairline()
-                Button(open ? "Show fewer" : "Show all \(rows.count)") {
+                Button(open ? L("Show fewer") : L("Show all \(rows.count)")) {
                     if open { showAll.remove(key) } else { showAll.insert(key) }
                 }
                 .buttonStyle(.plain)
@@ -239,9 +237,9 @@ struct ActivitiesView: View {
     private func detail(_ row: Breakdown.Row, kind: Kind) -> String {
         switch kind {
         case .website:
-            return row.variety.count > 1 ? "\(row.variety.count) pages" : ""
+            return row.variety.count > 1 ? L10n.count(row.variety.count, .pages) : ""
         case .app:
-            return row.variety.count > 1 ? "\(row.variety.count) windows" : ""
+            return row.variety.count > 1 ? L10n.count(row.variety.count, .windows) : ""
         case .window:
             return row.detail
         case .keyword:
@@ -251,7 +249,7 @@ struct ActivitiesView: View {
 
     private func categoryRow(_ row: Breakdown.Row, kind: Kind) -> some View {
         HStack(spacing: 10) {
-            Text(Format.duration(row.seconds))
+            Text(L10n.duration(row.seconds))
                 .font(Brand.mono(12))
                 .foregroundStyle(Brand.ink)
                 .frame(width: 62, alignment: .trailing)
@@ -265,8 +263,8 @@ struct ActivitiesView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("File under a project, make a rule, or stop tracking")
-            .accessibilityLabel("Actions for \(row.label)")
+            .help(L("File under a project, make a rule, or stop tracking"))
+            .accessibilityLabel(L("Actions for \(row.label)"))
         }
         .padding(.leading, 8)
         .padding(.trailing, 12)
@@ -284,41 +282,41 @@ struct ActivitiesView: View {
             }
         }
         .frame(width: 14, alignment: .leading)
-        .help(ids.count == 1 ? model.tree.path(ids[0]) : "\(ids.count) projects")
+        .help(ids.count == 1 ? model.tree.shownPath(ids[0]) : L10n.count(ids.count, .projects))
     }
 
     @ViewBuilder
     private func rowMenu(_ row: Breakdown.Row, kind: Kind) -> some View {
         let project: Int64? = row.projects.count == 1 ? (row.projects.first ?? nil) : nil
-        Menu("File under") { AssignMenu { model.assign(row.activityIDs, to: $0) } }
-        Button("Let rules decide") { model.letRulesDecide(row.activityIDs) }
+        Menu(L("File under")) { AssignMenu { model.assign(row.activityIDs, to: $0) } }
+        Button(L("Let rules decide")) { model.letRulesDecide(row.activityIDs) }
         Divider()
         switch kind {
         case .website:
-            Button("Always file \(row.label) under…") {
+            Button(L("Always file \(row.label) under…")) {
                 ruleDraft = RuleDraft(projectID: project, field: .url, keyword: row.label)
             }
-            Button("Never track \(row.label)") { model.addExclusion(kind: .domain, value: row.label) }
+            Button(L("Never track \(row.label)")) { model.addExclusion(kind: .domain, value: row.label) }
         case .app:
-            Button("Always file \(row.label) under…") {
+            Button(L("Always file \(row.label) under…")) {
                 ruleDraft = RuleDraft(projectID: project, field: .app, keyword: row.label)
             }
-            Button("Never track \(row.label)") { model.addExclusion(kind: .app, value: row.label) }
+            Button(L("Never track \(row.label)")) { model.addExclusion(kind: .app, value: row.label) }
         case .window:
-            Button("New rule from this title…") {
+            Button(L("New rule from this title…")) {
                 ruleDraft = RuleDraft(projectID: project, field: .title, keyword: row.label)
             }
         case .keyword:
-            Button("Always file “\(row.label)” under…") {
+            Button(L("Always file “\(row.label)” under…")) {
                 ruleDraft = RuleDraft(projectID: project, field: .any, keyword: row.label)
             }
         }
         Divider()
-        Button("Show what is behind this") {
+        Button(L("Show what is behind this")) {
             search = row.label
             mode = .app
         }
-        Button("Delete from history…", role: .destructive) {
+        Button(L("Delete from history…"), role: .destructive) {
             pendingDelete = PendingDelete(label: row.label, activityIDs: row.activityIDs)
         }
     }
@@ -330,7 +328,7 @@ struct ActivitiesView: View {
             if projects.count == 1, let only = projects.first {
                 ProjectLabel(projectID: only)
             } else {
-                Text("\(projects.count) projects").foregroundStyle(Brand.muted)
+                Text(L10n.count(projects.count, .projects)).foregroundStyle(Brand.muted)
             }
         }
         .frame(width: 170, alignment: .leading)
@@ -342,19 +340,19 @@ struct ActivitiesView: View {
             Spacer()
             projectSummary(group.projects)
             ShareBar(fraction: total > 0 ? group.seconds / total : 0)
-            Text(Format.duration(group.seconds)).font(Brand.mono(12, .medium)).frame(width: 76, alignment: .trailing)
+            Text(L10n.duration(group.seconds)).font(Brand.mono(12, .medium)).frame(width: 76, alignment: .trailing)
         }
         .contentShape(Rectangle())
         .contextMenu {
-            Menu("File all under") { AssignMenu { model.assign(group.activityIDs, to: $0) } }
-            Button("Let rules decide") { model.letRulesDecide(group.activityIDs) }
+            Menu(L("File all under")) { AssignMenu { model.assign(group.activityIDs, to: $0) } }
+            Button(L("Let rules decide")) { model.letRulesDecide(group.activityIDs) }
             Divider()
-            Button("New rule for \(group.app)…") {
+            Button(L("New rule for \(group.app)…")) {
                 ruleDraft = RuleDraft(projectID: nil, field: .app, keyword: group.app)
             }
-            Button("Never track \(group.app)") { model.addExclusion(kind: .app, value: group.app) }
+            Button(L("Never track \(group.app)")) { model.addExclusion(kind: .app, value: group.app) }
             Divider()
-            Button("Delete from history…", role: .destructive) {
+            Button(L("Delete from history…"), role: .destructive) {
                 pendingDelete = PendingDelete(label: group.app, activityIDs: group.activityIDs)
             }
         }
@@ -371,33 +369,33 @@ struct ActivitiesView: View {
             Spacer()
             projectSummary(item.projects)
             ShareBar(fraction: group.seconds > 0 ? item.seconds / group.seconds : 0)
-            Text(Format.duration(item.seconds)).font(Brand.mono(12)).frame(width: 76, alignment: .trailing)
+            Text(L10n.duration(item.seconds)).font(Brand.mono(12)).frame(width: 76, alignment: .trailing)
         }
         .contentShape(Rectangle())
         .contextMenu {
-            Menu("File under") { AssignMenu { model.assign(item.activityIDs, to: $0) } }
-            Button("Let rules decide") { model.letRulesDecide(item.activityIDs) }
+            Menu(L("File under")) { AssignMenu { model.assign(item.activityIDs, to: $0) } }
+            Button(L("Let rules decide")) { model.letRulesDecide(item.activityIDs) }
             Divider()
             let host = hostOf(item.url)
             if !host.isEmpty {
-                Button("New rule for \(host)…") {
+                Button(L("New rule for \(host)…")) {
                     ruleDraft = RuleDraft(projectID: item.projects.first ?? nil, field: .url, keyword: host)
                 }
-                Button("Never track \(host)") { model.addExclusion(kind: .domain, value: host) }
+                Button(L("Never track \(host)")) { model.addExclusion(kind: .domain, value: host) }
             }
             if !item.title.isEmpty {
-                Button("New rule from this title…") {
+                Button(L("New rule from this title…")) {
                     ruleDraft = RuleDraft(projectID: item.projects.first ?? nil, field: .title, keyword: item.title)
                 }
             }
             if !item.path.isEmpty {
-                Button("New rule for this folder…") {
+                Button(L("New rule for this folder…")) {
                     ruleDraft = RuleDraft(projectID: item.projects.first ?? nil, field: .path,
                                           keyword: (item.path as NSString).deletingLastPathComponent)
                 }
             }
             Divider()
-            Button("Delete from history…", role: .destructive) {
+            Button(L("Delete from history…"), role: .destructive) {
                 pendingDelete = PendingDelete(label: item.headline, activityIDs: item.activityIDs)
             }
         }

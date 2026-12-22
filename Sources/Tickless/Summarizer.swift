@@ -77,25 +77,42 @@ enum Summarizer {
             case .available:
                 return .ready
             case .unavailable(.deviceNotEligible):
-                return .unavailable("This Mac does not support Apple Intelligence.")
+                return .unavailable(L("This Mac does not support Apple Intelligence."))
             case .unavailable(.appleIntelligenceNotEnabled):
-                return .unavailable("Turn on Apple Intelligence in System Settings to use this.")
+                return .unavailable(L("Turn on Apple Intelligence in System Settings to use this."))
             case .unavailable(.modelNotReady):
-                return .unavailable("macOS is still downloading the model. Try again later.")
+                return .unavailable(L("macOS is still downloading the model. Try again later."))
             case .unavailable:
-                return .unavailable("The model built into macOS is not available right now.")
+                return .unavailable(L("The model built into macOS is not available right now."))
             }
         }
         #endif
-        return .unavailable("This needs macOS 26 or later with Apple Intelligence.")
+        return .unavailable(L("This needs macOS 26 or later with Apple Intelligence."))
+    }
+
+    /// The instructions as they are sent: a summary comes back in the language Tickless is shown in.
+    /// The model on this Mac is only asked for a language it says it can write.
+    static func instructions(_ base: String, for engine: SummaryEngineKind) -> String {
+        guard L10n.language == .arabic else { return base }
+        if engine == .device {
+            #if canImport(FoundationModels)
+            guard #available(macOS 26.0, *),
+                  SystemLanguageModel.default.supportedLanguages.contains(where: { $0.languageCode == .arabic })
+            else { return base }
+            #else
+            return base
+            #endif
+        }
+        return base + "\n\n" + SummaryPrompt.inArabic
     }
 
     /// `model` is the provider's model id; the engines on this Mac ignore it.
     static func run(engine: SummaryEngineKind, model: String, table: String,
                     instructions: String = SummaryPrompt.instructions) async -> Result<String, SummaryFailure> {
+        let instructions = Self.instructions(instructions, for: engine)
         switch engine {
         case .off:
-            return .failure(SummaryFailure("No AI provider is chosen. Choose one in Integrations."))
+            return .failure(SummaryFailure(L("No AI provider is chosen. Choose one in Integrations.")))
         case .device:
             return await onDevice(table, instructions: instructions)
         case .claude, .openai, .gemini:
@@ -114,25 +131,25 @@ enum Summarizer {
                 let reply = try await session.respond(to: table)
                 let text = reply.content.trimmingCharacters(in: .whitespacesAndNewlines)
                 return text.isEmpty
-                    ? .failure(SummaryFailure("The model sent back an empty summary. Please try again."))
+                    ? .failure(SummaryFailure(L("The model sent back an empty summary. Please try again.")))
                     : .success(text)
             } catch let error as LanguageModelSession.GenerationError {
                 switch error {
                 case .exceededContextWindowSize:
-                    return .failure(SummaryFailure("This period is too long for the model on this Mac. Choose a shorter one."))
+                    return .failure(SummaryFailure(L("This period is too long for the model on this Mac. Choose a shorter one.")))
                 case .guardrailViolation, .refusal:
-                    return .failure(SummaryFailure("The model on this Mac declined to summarize this period."))
+                    return .failure(SummaryFailure(L("The model on this Mac declined to summarize this period.")))
                 case .unsupportedLanguageOrLocale:
-                    return .failure(SummaryFailure("The model on this Mac does not support the language of this activity."))
+                    return .failure(SummaryFailure(L("The model on this Mac does not support the language of this activity.")))
                 default:
-                    return .failure(SummaryFailure("The model on this Mac could not write a summary.\n\(error.localizedDescription)"))
+                    return .failure(SummaryFailure(L("The model on this Mac could not write a summary.") + "\n" + error.localizedDescription))
                 }
             } catch {
-                return .failure(SummaryFailure("The model on this Mac could not write a summary.\n\(error.localizedDescription)"))
+                return .failure(SummaryFailure(L("The model on this Mac could not write a summary.") + "\n" + error.localizedDescription))
             }
         }
         #endif
-        return .failure(SummaryFailure("This needs macOS 26 or later with Apple Intelligence."))
+        return .failure(SummaryFailure(L("This needs macOS 26 or later with Apple Intelligence.")))
     }
 
     // MARK: - With your own key
@@ -185,10 +202,10 @@ enum Summarizer {
                               instructions: String) async -> Result<String, SummaryFailure> {
         let provider = engine.provider
         guard let key = savedKey(engine) else {
-            return .failure(SummaryFailure("Add your \(provider) API key in Integrations first."))
+            return .failure(SummaryFailure(L("Add your \(provider) API key in Integrations first.")))
         }
         guard let request = request(engine, model: model, key: key, table: table, instructions: instructions) else {
-            return .failure(SummaryFailure("\(provider) does not know that model. Pick another one in Integrations."))
+            return .failure(SummaryFailure(L("\(provider) does not know that model. Pick another one in Integrations.")))
         }
         switch await send(request, provider: provider) {
         case .success(let (status, data)): return parse(engine, status: status, data: data)
@@ -207,11 +224,11 @@ enum Summarizer {
             let (data, response) = try await session.data(for: request)
             return .success(((response as? HTTPURLResponse)?.statusCode ?? 0, data))
         } catch let error as URLError where error.code == .notConnectedToInternet || error.code == .networkConnectionLost {
-            return .failure(SummaryFailure("This Mac is offline, so \(provider) could not be reached."))
+            return .failure(SummaryFailure(L("This Mac is offline, so \(provider) could not be reached.")))
         } catch let error as URLError where error.code == .timedOut {
-            return .failure(SummaryFailure("\(provider) took too long to answer. Please try again."))
+            return .failure(SummaryFailure(L("\(provider) took too long to answer. Please try again.")))
         } catch {
-            return .failure(SummaryFailure("\(provider) could not be reached.\n\(error.localizedDescription)"))
+            return .failure(SummaryFailure(L("\(provider) could not be reached.") + "\n" + error.localizedDescription))
         }
     }
 

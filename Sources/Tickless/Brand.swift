@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TicklessCore
 
 /// The Tickless brand: ink on cool paper, one signal colour, monospaced time.
 ///
@@ -34,8 +35,14 @@ enum Brand {
     /// What is live right now. Never used for a project or a button.
     static let signal = dynamic(0xCC3410, 0xFF6A3D)
 
-    /// Every number that measures time, and every small label.
+    /// Every number that measures time, and every small label. Arabic letters are joined, and
+    /// stretch out of shape in a fixed width, so in Arabic only the figures keep one.
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        L10n.language == .arabic ? .system(size: size, weight: weight).monospacedDigit() : code(size, weight)
+    }
+
+    /// Commands and reports, which are English whatever the app is shown in.
+    static func code(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .monospaced)
     }
 
@@ -101,6 +108,7 @@ struct BrandMark: View {
             }
         }
         .frame(width: size, height: size)
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 }
@@ -116,6 +124,8 @@ struct Wordmark: View {
                 .tracking(-size * 0.035)
                 .foregroundStyle(Brand.ink)
         }
+        // The logo reads the same way round in every language.
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tickless")
     }
@@ -129,9 +139,11 @@ struct SectionLabel: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text.uppercased())
-            .font(Brand.mono(10.5, .medium))
-            .tracking(1.0)
+        // Arabic has no capitals, and spacing its letters apart breaks the joins between them.
+        let arabic = text.hasArabic
+        Text(arabic ? text : text.uppercased())
+            .font(arabic ? .system(size: 12, weight: .medium) : Brand.mono(10.5, .medium))
+            .tracking(arabic ? 0 : 1.0)
             .foregroundStyle(Brand.muted)
             .lineLimit(1)
     }

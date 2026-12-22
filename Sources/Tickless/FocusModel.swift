@@ -205,13 +205,15 @@ final class FocusModel {
             store.setSetting(Key.lastEnd, String(lastFocusEnd))
             let next = plan.breakAfter(finishedRounds: finishedRounds)
             if !late {
-                announce("Focus round done", "\(Format.duration(timer.duration)) of focus. Time for a \(next == .longBreak ? "long" : "short") break.")
+                announce(L("Focus round done"), next == .longBreak
+                         ? L("\(L10n.duration(timer.duration)) of focus. Time for a long break.")
+                         : L("\(L10n.duration(timer.duration)) of focus. Time for a short break."))
             }
             self.timer = nil
             if autoStartBreaks && !late { begin(next, at: at) }
         case .shortBreak, .longBreak:
             if timer.phase == .longBreak { finishedRounds = 0 }
-            if !late { announce("Break over", "Ready for the next round when you are.") }
+            if !late { announce(L("Break over"), L("Ready for the next round when you are.")) }
             self.timer = nil
             if autoStartFocus && !late { begin(.focus, at: at) }
         }

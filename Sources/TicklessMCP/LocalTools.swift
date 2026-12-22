@@ -74,12 +74,12 @@ public final class LocalTools {
                 var fields = [
                     WriteProposal.Field(label: "Title", value: entry.title),
                     WriteProposal.Field(label: "When", value: span(entry.start, entry.end)),
-                    WriteProposal.Field(label: "Project", value: entry.projectID == nil ? "None" : tree.path(entry.projectID)),
-                    WriteProposal.Field(label: "Billing", value: entry.billing.label),
+                    WriteProposal.Field(label: "Project", value: entry.projectID == nil ? L("None") : tree.shownPath(entry.projectID)),
+                    WriteProposal.Field(label: "Billing", value: L10n.text(entry.billing.label)),
                 ]
                 if !entry.notes.isEmpty { fields.append(WriteProposal.Field(label: "Notes", value: entry.notes)) }
                 return .success(WriteProposal(kind: .newEntry, headline: entry.title,
-                                              detail: Format.duration(entry.end - entry.start) + " as a time entry",
+                                              detail: L("\(L10n.duration(entry.end - entry.start)) as a time entry"),
                                               fields: fields, projectID: entry.projectID, call: call))
             case "assign_project":
                 let request = try server.assignRequest(arguments, store, tree)
@@ -87,21 +87,22 @@ public final class LocalTools {
                 let seconds = activities.reduce(0) { $0 + $1.duration }
                 var apps: [String] = []
                 for activity in activities where !apps.contains(activity.app) { apps.append(activity.app) }
-                let shownApps = apps.prefix(3).joined(separator: ", ") + (apps.count > 3 ? " and others" : "")
-                let target = request.projectID == nil ? "Unassigned" : tree.path(request.projectID)
+                let shownApps = apps.count > 3
+                    ? L("\(apps.prefix(3).joined(separator: ", ")) and others") : apps.joined(separator: ", ")
+                let target = tree.shownPath(request.projectID)
                 let days = activities.first.map { first in
                     let last = activities.last ?? first
                     return Calendar.current.isDate(Date(timeIntervalSince1970: first.start),
                                                    inSameDayAs: Date(timeIntervalSince1970: last.start))
-                        ? " on " + day(first.start) : " from " + day(first.start) + " to " + day(last.start)
+                        ? " " + L("on \(day(first.start))") : " " + L("from \(day(first.start)) to \(day(last.start))")
                 } ?? ""
-                let count = activities.count == 1 ? "1 activity" : "\(activities.count) activities"
+                let count = L10n.count(activities.count, .activities)
                 return .success(WriteProposal(
                     kind: .fileActivity,
                     headline: request.projectID == nil
-                        ? "Mark \(Format.duration(seconds))\(days) as unassigned"
-                        : "File \(Format.duration(seconds))\(days) under \(target)",
-                    detail: "\(count) in \(shownApps). Rules will no longer move them.",
+                        ? L("Mark \(L10n.duration(seconds) + days) as unassigned")
+                        : L("File \(L10n.duration(seconds) + days) under \(target)"),
+                    detail: L("\(count) in \(shownApps). Rules will no longer move them."),
                     fields: [], projectID: request.projectID, call: call))
             default:
                 return .failure(AssistantToolOutput(call: call, text: "There is no writing tool called \(call.name).", isError: true))
@@ -129,12 +130,12 @@ public final class LocalTools {
     }
 
     private func day(_ t: Double) -> String {
-        Date(timeIntervalSince1970: t).formatted(.dateTime.day().month(.abbreviated))
+        Date(timeIntervalSince1970: t).formatted(L10n.date.day().month(.abbreviated))
     }
 
     private func span(_ start: Double, _ end: Double) -> String {
         let from = Date(timeIntervalSince1970: start), to = Date(timeIntervalSince1970: end)
-        let time = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+        let time = L10n.date.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
         return day(start) + " · " + from.formatted(time) + "–" + to.formatted(time)
     }
 }

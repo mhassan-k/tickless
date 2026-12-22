@@ -79,7 +79,7 @@ final class AskSession {
         let engine = model.aiEngine
         guard model.askReady, let key = Summarizer.savedKey(engine) else {
             append(.question(question))
-            append(.failure("Ask Tickless needs Claude, OpenAI or Gemini with a saved key. Set it up in Integrations."))
+            append(.failure(L("Ask Tickless needs Claude, OpenAI or Gemini with a saved key. Set it up in Integrations.")))
             return
         }
         // A new provider starts a new conversation: one provider cannot read another's turns.
@@ -160,7 +160,7 @@ final class AskSession {
         }
         // Too many rounds: keep what was said, and leave the conversation where a new question can follow.
         self.conversation = before
-        append(.failure("This took more lookups than Ask Tickless allows for one question. Try asking something narrower."))
+        append(.failure(L("This took more lookups than Ask Tickless allows for one question. Try asking something narrower.")))
     }
 
     private func fail(_ message: String, restoring before: AssistantConversation) {
@@ -198,17 +198,17 @@ final class AskSession {
     /// A tool call in a few words: its name, then the period or search it covered.
     static func describe(_ call: AssistantToolCall) -> String {
         let arguments = call.argumentObject
-        var parts = [LocalTools.title(call.name)]
+        var parts = [L10n.text(LocalTools.title(call.name))]
         if let query = arguments["query"] as? String { parts.append("\u{201C}\(query)\u{201D}") }
         let from = arguments["from"] as? String, to = arguments["to"] as? String
         switch (from, to) {
-        case let (from?, to?) where from != to: parts.append("\(from) to \(to)")
+        case let (from?, to?) where from != to: parts.append(L("\(from) to \(to)"))
         case let (from?, _): parts.append(from)
-        case let (nil, to?): parts.append("until \(to)")
+        case let (nil, to?): parts.append(L("until \(to)"))
         default: break
         }
         if let at = arguments["at"] as? String { parts.append(at) }
-        if let grouping = arguments["group_by"] as? String { parts.append("by \(grouping)") }
+        if let grouping = arguments["group_by"] as? String { parts.append(L("by \(grouping)")) }
         if let project = arguments["project"] as? String { parts.append(project) }
         return parts.joined(separator: " · ")
     }

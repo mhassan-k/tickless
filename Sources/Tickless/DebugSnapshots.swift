@@ -180,7 +180,7 @@ enum DebugSnapshots {
                 try? await Task.sleep(for: .seconds(step.settle))
                 let name = String(format: "%03d.png", index + 1)
                 if step.panel {
-                    let panel = ImageRenderer(content: MenuBarView().environment(model))
+                    let panel = ImageRenderer(content: InChosenLanguage { MenuBarView() }.environment(model))
                     panel.scale = 2
                     write(panel.nsImage, to: "\(dir)/\(name)")
                 } else {
@@ -198,7 +198,7 @@ enum DebugSnapshots {
     /// The pieces that live outside the main window: the menu bar panel and both menu bar icons.
     @MainActor
     private static func captureBrandPieces(model: AppModel, dir: String) {
-        let panel = ImageRenderer(content: MenuBarView().environment(model))
+        let panel = ImageRenderer(content: InChosenLanguage { MenuBarView() }.environment(model))
         panel.scale = 2
         write(panel.nsImage, to: "\(dir)/\(Pane.allCases.count + 1)-menubar-panel.png")
         let icons = ImageRenderer(content: HStack(spacing: 12) {

@@ -63,16 +63,16 @@ struct RootView: View {
             .background(Brand.paper)
         }
         .ignoresSafeArea(.container, edges: .top)
-        .navigationTitle(pane.label)
+        .navigationTitle(L10n.text(pane.label))
         .onChange(of: model.pane, initial: true) { _, pane in model.noteScreenOpened(pane) }
         .sheet(item: Binding(get: { model.feedbackKind }, set: { model.feedbackKind = $0 })) { kind in
             FeedbackSheet(report: model.feedbackReport(kind))
         }
-        .alert("Something went wrong", isPresented: Binding(
+        .alert(L("Something went wrong"), isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
         )) {
-            Button("OK", role: .cancel) {}
+            Button(L("OK"), role: .cancel) {}
         } message: {
             Text(model.errorMessage ?? "")
         }
@@ -92,7 +92,7 @@ private struct Sidebar: View {
             VStack(spacing: 2) {
                 ForEach([Pane.day, .focus, .activities, .reports, .billing, .ask]) { item($0) }
             }
-            SectionLabel("Set up")
+            SectionLabel(L("Set up"))
                 .padding(.horizontal, 10)
                 .padding(.top, 22)
                 .padding(.bottom, 8)
@@ -104,7 +104,7 @@ private struct Sidebar: View {
                 TrackerStatusView()
                 Hairline()
                 HStack {
-                    Text("Today").foregroundStyle(Brand.muted)
+                    Text(L("Today")).foregroundStyle(Brand.muted)
                     Spacer()
                     Text(MenuBarView.short(model.todaySeconds)).font(Brand.mono(12, .medium))
                 }
@@ -123,7 +123,7 @@ private struct Sidebar: View {
     private func item(_ pane: Pane) -> some View {
         let selected = model.pane == pane
         return Button { model.pane = pane } label: {
-            Text(pane.label)
+            Text(L10n.text(pane.label))
                 .font(.system(size: 13, weight: selected ? .medium : .regular))
                 .foregroundStyle(selected ? Brand.paper : Brand.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,21 +146,21 @@ struct AccessibilityBanner: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.accessibilityAsked
-                     ? "Turn on Tickless in the Accessibility list that just opened."
-                     : "Tickless is recording which app is in front, but not window titles, tabs or documents.")
+                     ? L("Turn on Tickless in the Accessibility list that just opened.")
+                     : L("Tickless is recording which app is in front, but not window titles, tabs or documents."))
                     .fontWeight(.medium)
                 Text(model.accessibilityAsked
-                     ? "This notice disappears by itself as soon as the switch is on. If Tickless is missing from the list, press Ask again."
-                     : "Allow Accessibility once to capture those too. Everything stays on this Mac.")
+                     ? L("This notice disappears by itself as soon as the switch is on. If Tickless is missing from the list, press Ask again.")
+                     : L("Allow Accessibility once to capture those too. Everything stays on this Mac."))
                     .font(.caption)
                     .foregroundStyle(Brand.muted)
             }
             Spacer(minLength: 12)
             if model.accessibilityAsked {
-                Button("Ask again") { model.allowAccessibility() }
+                Button(L("Ask again")) { model.allowAccessibility() }
                     .buttonStyle(.brandSecondary)
             } else {
-                Button("Allow…") { model.allowAccessibility() }
+                Button(L("Allow…")) { model.allowAccessibility() }
                     .buttonStyle(.brandPrimary)
             }
         }

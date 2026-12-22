@@ -29,6 +29,11 @@ final class AppModel {
     /// Browsers used this session and whether Tickless can read their tabs.
     private(set) var browsers: [BrowserStatus] = []
 
+    /// Light, dark, or whatever macOS is using.
+    private(set) var appearance: AppearanceChoice = .system
+    /// The language picked in Settings, and the one on screen because of it.
+    private(set) var languageChoice: LanguageChoice = .system
+    private(set) var language: Language = .english
     private(set) var paused = false
     @ObservationIgnored private let mcpWatch = ImmediateObserver()
     private(set) var idleMinutes = 3
@@ -65,6 +70,11 @@ final class AppModel {
     static var databaseURL: URL { DataStore.defaultURL }
 
     init() {
+        // First, so that anything said while starting up is in the right language.
+        let preferred = Language.preferred
+        L10n.language = preferred
+        language = preferred
+        languageChoice = LanguageChoice.saved
         let url = Self.databaseURL
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         do {
@@ -72,12 +82,13 @@ final class AppModel {
         } catch {
             // Keep the app usable and say what happened, rather than crashing at launch.
             store = try! DataStore(path: ":memory:")
-            errorMessage = "Tickless could not open its database, so nothing will be saved this session.\n\(error)"
+            errorMessage = L("Tickless could not open its database, so nothing will be saved this session.") + "\n\(error)"
         }
         store.onError = { [weak self] message in
             DispatchQueue.main.async { self?.errorMessage = message }
         }
 
+        appearance = AppearanceChoice(rawValue: store.setting("appearance") ?? "") ?? .system
         paused = store.setting("paused") == "1"
         idleMinutes = Int(store.setting("idleMinutes") ?? "") ?? 3
         countMediaAsActive = store.setting("countMedia") != "0"
@@ -175,6 +186,30 @@ final class AppModel {
     }
 
     // MARK: - Settings
+
+    func setAppearance(_ value: AppearanceChoice) {
+        appearance = value
+        store.setSetting("appearance", value.rawValue)
+        value.apply()
+    }
+
+    /// Changes the app's own screens at once. macOS reads the same setting when Tickless starts,
+    /// so the menu bar's menus and the save window follow the next time it opens.
+    func setLanguage(_ value: LanguageChoice) {
+        languageChoice = value
+        // A test run shares its preferences with the installed app, so it must not change them.
+        if isRegularRun {
+            value.save()
+            L10n.language = Language.preferred
+        } else {
+            L10n.language = value.language ?? Language.preferred
+        }
+        language = L10n.language
+        revision += 1
+    }
+
+    /// True while macOS still draws Tickless's menus in the language it started with.
+    var menusNeedReopening: Bool { language != Language.atLaunch }
 
     func setPaused(_ value: Bool) {
         paused = value
@@ -305,7 +340,7 @@ final class AppModel {
         if key.isEmpty {
             Keychain.delete(account)
         } else if !Keychain.save(key, account: account, label: "Tickless: \(engine.provider) API key") {
-            errorMessage = "macOS did not let Tickless save the key to your keychain."
+            errorMessage = L("macOS did not let Tickless save the key to your keychain.")
         }
         if Keychain.exists(account) { aiKeysSaved.insert(engine.rawValue) } else { aiKeysSaved.remove(engine.rawValue) }
         if key.isEmpty { aiKeyStatus[engine.rawValue] = nil }
@@ -322,7 +357,7 @@ final class AppModel {
         let engine = aiEngine, model = aiModel(for: aiEngine)
         let input = summaryInput(from: from, to: to)
         guard !input.isEmpty else {
-            return .failure(SummaryFailure("There is not enough tracked time in this period to summarize."))
+            return .failure(SummaryFailure(L("There is not enough tracked time in this period to summarize.")))
         }
         switch await Summarizer.run(engine: engine, model: model, table: input.text) {
         case .success(let text):
@@ -341,7 +376,7 @@ final class AppModel {
         let input = SummaryInput.build(activities: store.activities(from: from, to: to), entries: [], tree: tree,
                                        from: from, to: to, limit: Summarizer.rowLimit(aiEngine))
         guard !input.isEmpty else {
-            return .failure(SummaryFailure("No activity was recorded during this entry, so there is nothing to draft from."))
+            return .failure(SummaryFailure(L("No activity was recorded during this entry, so there is nothing to draft from.")))
         }
         return await Summarizer.run(engine: aiEngine, model: aiModel(for: aiEngine), table: input.text,
                                     instructions: SummaryPrompt.notes)
@@ -380,7 +415,7 @@ final class AppModel {
 
     func setOpensAtLogin(_ value: Bool) {
         guard isRegularRun else {
-            errorMessage = "Open at login can only be changed in a normal run of Tickless.app."
+            errorMessage = L("Open at login can only be changed in a normal run of Tickless.app.")
             return
         }
         do {
@@ -391,7 +426,7 @@ final class AppModel {
             }
             store.setSetting("openAtLogin", value ? "1" : "0")
         } catch {
-            errorMessage = "macOS did not accept the change to open at login.\n\(error.localizedDescription)"
+            errorMessage = L("macOS did not accept the change to open at login.") + "\n" + error.localizedDescription
         }
         readLoginItemStatus()
     }

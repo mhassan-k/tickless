@@ -8,7 +8,7 @@ import TicklessCore
 /// The eight project colours. The order is fixed and each has its own light and dark
 /// step, chosen so neighbouring colours stay distinguishable with colour-blindness.
 enum Palette {
-    static let names = ["Blue", "Orange", "Aqua", "Yellow", "Magenta", "Green", "Violet", "Red"]
+    static var names: [String] { [L("Blue"), L("Orange"), L("Aqua"), L("Yellow"), L("Magenta"), L("Green"), L("Violet"), L("Red")] }
     private static let light: [UInt32] = [0x257de0, 0xf47230, 0x00b894, 0xf2a600, 0xee7fac, 0x008a17, 0x6a4ce2, 0xec4647]
     private static let dark: [UInt32] = [0x338ced, 0xe76624, 0x00a888, 0xd28e05, 0xe24d8b, 0x0aac23, 0x9887ef, 0xeb6263]
     static let count = 8
@@ -48,11 +48,18 @@ enum Clock {
     static func startOfDay(_ date: Date) -> Date { Calendar.current.startOfDay(for: date) }
 
     static func time(_ t: Double) -> String {
-        Date(timeIntervalSince1970: t).formatted(date: .omitted, time: .shortened)
+        L10n.time(Date(timeIntervalSince1970: t))
+    }
+
+    /// "9:41 AM–10:05 AM", with the start always read first. Passed on as one string, since
+    /// `Text` sets each value in an interpolation apart and Arabic would then show the end first.
+    static func range(_ start: Double, _ end: Double, spaced: Bool = false) -> String {
+        let text = time(start) + (spaced ? " – " : "–") + time(end)
+        return L10n.language == .arabic ? "\u{200F}" + text : text
     }
 
     static func day(_ t: Double) -> String {
-        Date(timeIntervalSince1970: t).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        Date(timeIntervalSince1970: t).formatted(L10n.date.weekday(.abbreviated).day().month(.abbreviated))
     }
 }
 
@@ -63,13 +70,13 @@ enum RangePreset: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .today: return "Today"
-        case .yesterday: return "Yesterday"
-        case .thisWeek: return "This week"
-        case .last7: return "Last 7 days"
-        case .thisMonth: return "This month"
-        case .lastMonth: return "Last month"
-        case .custom: return "Custom"
+        case .today: return L("Today")
+        case .yesterday: return L("Yesterday")
+        case .thisWeek: return L("This week")
+        case .last7: return L("Last 7 days")
+        case .thisMonth: return L("This month")
+        case .lastMonth: return L("Last month")
+        case .custom: return L("Custom")
         }
     }
 }
@@ -115,9 +122,9 @@ extension DateRange {
         let first = Date(timeIntervalSince1970: from)
         let last = Date(timeIntervalSince1970: to - 1)
         if Calendar.current.isDate(first, inSameDayAs: last) {
-            return first.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            return first.formatted(L10n.date.weekday(.wide).day().month(.wide))
         }
-        let style = Date.IntervalFormatStyle(date: .abbreviated, time: .omitted)
+        let style = Date.IntervalFormatStyle(date: .abbreviated, time: .omitted, locale: L10n.locale)
         return style.format(first..<last)
     }
 }
@@ -127,15 +134,15 @@ struct RangeBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Picker("Period", selection: $range.preset) {
+            Picker(L("Period"), selection: $range.preset) {
                 ForEach(RangePreset.allCases) { Text($0.label).tag($0) }
             }
             .labelsHidden()
             .fixedSize()
             if range.preset == .custom {
-                DatePicker("From", selection: $range.customFrom, displayedComponents: .date).labelsHidden()
-                Text("to").foregroundStyle(Brand.muted)
-                DatePicker("To", selection: $range.customTo, displayedComponents: .date).labelsHidden()
+                DatePicker(L("From"), selection: $range.customFrom, displayedComponents: .date).labelsHidden()
+                Text(L("to")).foregroundStyle(Brand.muted)
+                DatePicker(L("To"), selection: $range.customTo, displayedComponents: .date).labelsHidden()
             }
         }
     }
@@ -158,7 +165,7 @@ struct ProjectLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             ProjectDot(color: model.color(for: projectID))
-            Text(full ? model.tree.path(projectID) : model.tree.name(projectID))
+            Text(full ? model.tree.shownPath(projectID) : model.tree.shownName(projectID))
                 .foregroundStyle(projectID == nil ? .secondary : .primary)
                 .lineLimit(1)
         }
@@ -171,7 +178,7 @@ struct ProjectPicker: View {
     let title: String
     @Binding var selection: Int64?
     var excluding: Set<Int64> = []
-    var noneLabel = "Unassigned"
+    var noneLabel = L("Unassigned")
 
     var body: some View {
         Picker(title, selection: $selection) {
@@ -194,7 +201,7 @@ struct AssignMenu: View {
             Button(String(repeating: "    ", count: item.depth) + item.project.name) { action(item.project.id) }
         }
         Divider()
-        Button("Unassigned") { action(nil) }
+        Button(L("Unassigned")) { action(nil) }
     }
 }
 
@@ -273,32 +280,32 @@ struct EntryEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(draft.entryID == nil ? "New time entry" : "Edit time entry")
+            Text(draft.entryID == nil ? L("New time entry") : L("Edit time entry"))
                 .font(.system(size: 17, weight: .semibold))
                 .padding([.horizontal, .top], 20)
             Form {
-                TextField("Title", text: $draft.title, prompt: Text("What was this time for?"))
-                ProjectPicker(title: "Project", selection: $draft.projectID)
-                DatePicker("Start", selection: $draft.start)
-                DatePicker("End", selection: $draft.end)
-                LabeledContent("Duration") {
-                    Text(valid ? Format.duration(draft.end.timeIntervalSince(draft.start)) : "End must be after start")
+                TextField(L("Title"), text: $draft.title, prompt: Text(L("What was this time for?")))
+                ProjectPicker(title: L("Project"), selection: $draft.projectID)
+                DatePicker(L("Start"), selection: $draft.start)
+                DatePicker(L("End"), selection: $draft.end)
+                LabeledContent(L("Duration")) {
+                    Text(valid ? L10n.duration(draft.end.timeIntervalSince(draft.start)) : L("End must be after start"))
                         .foregroundStyle(valid ? Brand.muted : Brand.signal)
                 }
-                Picker("Billing", selection: $draft.billing) {
-                    ForEach(BillingStatus.allCases) { Text($0.label).tag($0) }
+                Picker(L("Billing"), selection: $draft.billing) {
+                    ForEach(BillingStatus.allCases) { Text(L10n.text($0.label)).tag($0) }
                 }
-                TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(2...4)
+                TextField(L("Notes"), text: $draft.notes, axis: .vertical).lineLimit(2...4)
                 if model.summariesReady {
                     LabeledContent {
                         HStack(spacing: 8) {
                             if drafting { ProgressView().controlSize(.small) }
-                            Button(drafting ? "Drafting…" : "Draft notes", action: draftNotes)
+                            Button(drafting ? L("Drafting…") : L("Draft notes"), action: draftNotes)
                                 .buttonStyle(.brandSecondary)
                                 .disabled(drafting || !valid)
                         }
                     } label: {
-                        Text(notesFailure ?? "From the activity recorded during this entry.")
+                        Text(notesFailure ?? L("From the activity recorded during this entry."))
                             .font(.caption)
                             .foregroundStyle(notesFailure == nil ? Brand.muted : Brand.ink)
                             .fixedSize(horizontal: false, vertical: true)
@@ -309,17 +316,17 @@ struct EntryEditor: View {
             .scrollContentBackground(.hidden)
             HStack(spacing: 8) {
                 if let id = draft.entryID {
-                    Button("Delete", role: .destructive) {
+                    Button(L("Delete"), role: .destructive) {
                         model.deleteEntries([id])
                         dismiss()
                     }
                     .buttonStyle(.brandSecondary)
                 }
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button(L("Cancel"), role: .cancel) { dismiss() }
                     .buttonStyle(.brandSecondary)
                     .keyboardShortcut(.cancelAction)
-                Button("Save") {
+                Button(L("Save")) {
                     model.save(draft)
                     dismiss()
                 }
@@ -345,14 +352,14 @@ struct RuleEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("New rule").font(.system(size: 17, weight: .semibold)).padding([.horizontal, .top], 20)
+            Text(L("New rule")).font(.system(size: 17, weight: .semibold)).padding([.horizontal, .top], 20)
             Form {
-                Picker("When", selection: $draft.field) {
-                    ForEach(RuleField.allCases) { Text($0.label).tag($0) }
+                Picker(L("When##rule"), selection: $draft.field) {
+                    ForEach(RuleField.allCases) { Text(L10n.text($0.label)).tag($0) }
                 }
-                TextField("Contains", text: $draft.keyword)
-                ProjectPicker(title: "File under", selection: $draft.projectID, noneLabel: "Choose a project")
-                Text("Matching ignores capitals and accents. The rule also re-files past activity you have not filed by hand.")
+                TextField(L("Contains"), text: $draft.keyword)
+                ProjectPicker(title: L("File under"), selection: $draft.projectID, noneLabel: L("Choose a project"))
+                Text(L("Matching ignores capitals and accents. The rule also re-files past activity you have not filed by hand."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -360,10 +367,10 @@ struct RuleEditor: View {
             .scrollContentBackground(.hidden)
             HStack(spacing: 8) {
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button(L("Cancel"), role: .cancel) { dismiss() }
                     .buttonStyle(.brandSecondary)
                     .keyboardShortcut(.cancelAction)
-                Button("Add rule") {
+                Button(L("Add rule")) {
                     if let projectID = draft.projectID {
                         model.addRule(projectID: projectID, field: draft.field, keyword: draft.keyword)
                     }

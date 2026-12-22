@@ -9,19 +9,19 @@ struct ProjectsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-        PaneHeader(eyebrow: "\(model.projects.count) projects · \(model.rules.count) rules", title: "Projects & Rules") {
+        PaneHeader(eyebrow: L10n.count(model.projects.count, .projects) + " · " + L10n.count(model.rules.count, .rules), title: L("Projects & Rules")) {
             Menu {
-                Button("New project") { selection = model.addProject(name: "New project", parentID: nil) }
+                Button(L("New project")) { selection = model.addProject(name: L("New project"), parentID: nil) }
                 if let selection {
-                    Button("New sub-project of \(model.tree.name(selection))") {
-                        self.selection = model.addProject(name: "New project", parentID: selection)
+                    Button(L("New sub-project of \(model.tree.name(selection))")) {
+                        self.selection = model.addProject(name: L("New project"), parentID: selection)
                     }
                 }
             } label: {
-                Text("New project")
+                Text(L("New project"))
             }
             .fixedSize()
-            Button("Delete") { confirmDelete = true }
+            Button(L("Delete")) { confirmDelete = true }
                 .buttonStyle(.brandSecondary)
                 .disabled(selection == nil)
         }
@@ -37,7 +37,7 @@ struct ProjectsView: View {
                             let count = model.rules.filter { $0.projectID == item.project.id }.count
                             if count > 0 {
                                 Text("\(count)").font(Brand.mono(11)).foregroundStyle(Brand.muted)
-                                    .help("\(count) rules")
+                                    .help(L10n.count(count, .rules))
                             }
                         }
                         .padding(.leading, CGFloat(item.depth) * 16)
@@ -53,19 +53,19 @@ struct ProjectsView: View {
             if let selection, let project = model.tree.byID[selection] {
                 ProjectDetail(project: project).id(project.id)
             } else {
-                EmptyState(symbol: "folder", title: "Choose a project",
-                           message: "Projects sort your time. Give each one rules and Tickless files matching activity on its own.")
+                EmptyState(symbol: "folder", title: L("Choose a project"),
+                           message: L("Projects sort your time. Give each one rules and Tickless files matching activity on its own."))
             }
         }
         }
         .onAppear { if selection == nil { selection = model.tree.roots.first?.id } }
-        .confirmationDialog("Delete “\(model.tree.name(selection))”?", isPresented: $confirmDelete) {
-            Button("Delete project", role: .destructive) {
+        .confirmationDialog(L("Delete “\(model.tree.name(selection))”?"), isPresented: $confirmDelete) {
+            Button(L("Delete project"), role: .destructive) {
                 if let selection { model.deleteProject(selection) }
                 selection = nil
             }
         } message: {
-            Text("Its sub-projects and rules are deleted too. Activity filed under it goes back to your other rules, and its time entries become unassigned.")
+            Text(L("Its sub-projects and rules are deleted too. Activity filed under it goes back to your other rules, and its time entries become unassigned."))
         }
     }
 }
@@ -80,20 +80,20 @@ private struct ProjectDetail: View {
         _draft = State(initialValue: project)
     }
 
-    private static let levels: [(label: String, value: Double)] = [
-        ("Very distracting", 0), ("Distracting", 0.25), ("Neutral", 0.5), ("Productive", 0.75), ("Very productive", 1),
-    ]
+    private static var levels: [(label: String, value: Double)] { [
+        (L("Very distracting"), 0), (L("Distracting"), 0.25), (L("Neutral"), 0.5), (L("Productive"), 0.75), (L("Very productive"), 1),
+    ] }
 
     private var rules: [Rule] { model.rules.filter { $0.projectID == draft.id } }
 
     var body: some View {
         Form {
-            Section("Project") {
-                TextField("Name", text: $draft.name)
-                ProjectPicker(title: "Inside", selection: $draft.parentID,
+            Section(L("Project")) {
+                TextField(L("Name"), text: $draft.name)
+                ProjectPicker(title: L("Inside"), selection: $draft.parentID,
                               excluding: model.tree.descendants(of: draft.id).union([draft.id]),
-                              noneLabel: "Top level")
-                LabeledContent("Colour") {
+                              noneLabel: L("Top level"))
+                LabeledContent(L("Colour")) {
                     HStack(spacing: 8) {
                         ForEach(0..<Palette.count, id: \.self) { index in
                             Button { draft.colorIndex = index } label: {
@@ -108,15 +108,15 @@ private struct ProjectDetail: View {
                         }
                     }
                 }
-                Picker("Productivity", selection: $draft.productivity) {
+                Picker(L("Productivity"), selection: $draft.productivity) {
                     ForEach(Self.levels, id: \.value) { Text($0.label).tag($0.value) }
                 }
-                TextField("Hourly rate", value: $draft.hourlyRate, format: .number.precision(.fractionLength(0...2)))
+                TextField(L("Hourly rate"), value: $draft.hourlyRate, format: L10n.number.precision(.fractionLength(0...2)))
                 if draft.hourlyRate <= 0 {
                     let inherited = model.tree.effectiveRate(draft.parentID)
                     Text(inherited > 0
-                         ? "Uses the parent project's rate of \(inherited.formatted(.number.precision(.fractionLength(0...2))))."
-                         : "No rate: time entries here show hours but no amount.")
+                         ? L("Uses the parent project's rate of \(inherited.formatted(L10n.number.precision(.fractionLength(0...2)))).")
+                         : L("No rate: time entries here show hours but no amount."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -124,37 +124,37 @@ private struct ProjectDetail: View {
 
             Section {
                 if rules.isEmpty {
-                    Text("No rules yet. Without one, activity lands here only when you file it by hand.")
+                    Text(L("No rules yet. Without one, activity lands here only when you file it by hand."))
                         .foregroundStyle(.secondary)
                 }
                 ForEach(rules) { rule in
                     HStack {
-                        Text(rule.field.label).foregroundStyle(.secondary).frame(width: 100, alignment: .leading)
-                        Text("contains").foregroundStyle(.secondary)
+                        Text(L10n.text(rule.field.label)).foregroundStyle(.secondary).frame(width: 100, alignment: .leading)
+                        Text(L("contains")).foregroundStyle(.secondary)
                         Text(rule.keyword).fontWeight(.medium).lineLimit(1)
                         Spacer()
                         Button { model.deleteRule(rule.id) } label: { Image(systemName: "trash") }
                             .buttonStyle(.borderless)
-                            .help("Delete this rule")
+                            .help(L("Delete this rule"))
                     }
                 }
                 HStack {
-                    Picker("Field", selection: $newField) {
-                        ForEach(RuleField.allCases) { Text($0.label).tag($0) }
+                    Picker(L("Field"), selection: $newField) {
+                        ForEach(RuleField.allCases) { Text(L10n.text($0.label)).tag($0) }
                     }
                     .labelsHidden()
                     .frame(width: 130)
-                    TextField("Keyword", text: $newKeyword, prompt: Text("contains…"))
+                    TextField(L("Keyword"), text: $newKeyword, prompt: Text(L("contains…")))
                         .labelsHidden()
                         .onSubmit(addRule)
-                    Button("Add rule", action: addRule)
+                    Button(L("Add rule"), action: addRule)
                         .buttonStyle(.brandSecondary)
                         .disabled(newKeyword.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: {
-                Text("Rules")
+                Text(L("Rules"))
             } footer: {
-                Text("Activity matching any rule is filed here automatically, past and future. Matching ignores capitals and accents. When rules from several projects match, the oldest rule wins; anything you file by hand always stays put.")
+                Text(L("Activity matching any rule is filed here automatically, past and future. Matching ignores capitals and accents. When rules from several projects match, the oldest rule wins; anything you file by hand always stays put."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
