@@ -24,6 +24,8 @@ struct DayView: View {
     @State private var draft: EntryDraft?
     /// Time set aside on this day with Ignore, so it can be restored.
     @State private var ignored: (ids: [Int64], seconds: Double) = ([], 0)
+    /// The stretch the timeline is zoomed to, or nil to fit the day.
+    @State private var zoom: TimeWindow?
 
     private struct LoadKey: Equatable {
         let day: Date
@@ -63,6 +65,34 @@ struct DayView: View {
         return (lo, max(hi, lo + 3600))
     }
 
+    private var fitWindow: TimeWindow { TimeWindow(lo: visible.lo, hi: visible.hi) }
+
+    /// What the strip shows: the zoomed stretch, kept inside the day, or the whole day.
+    private var shownWindow: TimeWindow {
+        zoom.map { TimelineZoom.clamp($0, to: fitWindow) } ?? fitWindow
+    }
+
+    private var isZoomed: Bool { TimelineZoom.isZoomed(shownWindow, in: fitWindow) }
+
+    private func zoom(by factor: Double, at anchor: Double? = nil) {
+        let window = shownWindow
+        let next = TimelineZoom.zoom(window, by: factor, anchor: anchor ?? (window.lo + window.hi) / 2,
+                                     bounds: fitWindow)
+        zoom = TimelineZoom.isZoomed(next, in: fitWindow) ? next : nil
+    }
+
+    private func pan(by seconds: Double) {
+        guard isZoomed else { return }
+        zoom = TimelineZoom.pan(shownWindow, by: seconds, bounds: fitWindow)
+    }
+
+    /// Zooming in from the buttons lands on now when today is in view, else on the middle.
+    private var zoomAnchor: Double? {
+        let now = Date().timeIntervalSince1970
+        let window = shownWindow
+        return isToday && now >= window.lo && now <= window.hi && !isZoomed ? now : nil
+    }
+
     var body: some View {
         // The header sits above the scroll view, as on every other screen.
         VStack(spacing: 0) {
@@ -70,14 +100,18 @@ struct DayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
-                    TimelineStrip(lo: visible.lo, hi: visible.hi, activities: activities, entries: entries,
+                    TimelineStrip(lo: shownWindow.lo, hi: shownWindow.hi, dayStart: from,
+                                  activities: activities, entries: entries,
                                   showNow: isToday,
+                                  zoomed: isZoomed,
                                   color: laneColor,
                                   appColor: coloring == .app ? appColor : nil,
                                   onSelect: { start, end in draft = EntryDraft(start: start, end: end) },
-                                  onOpenEntry: { draft = EntryDraft($0) })
+                                  onOpenEntry: { draft = EntryDraft($0) },
+                                  onZoom: { factor, anchor in zoom(by: factor, at: anchor) },
+                                  onPan: { pan(by: $0) })
                         .zIndex(1)
-                    if !activities.isEmpty { legendRow }
+                    if !activities.isEmpty || !entries.isEmpty { legendRow }
                 }
                 .card(padding: 16)
                 // The hover card hangs below the strip, over the rows that follow.
@@ -90,6 +124,12 @@ struct DayView: View {
         }
         }
         .task(id: LoadKey(day: day, revision: model.revision)) { load() }
+        .onChange(of: day) { zoom = nil }
+        .onAppear {
+            if let hours = DemoStage.shared.zoomHours {
+                zoom = TimeWindow(lo: from + hours.lowerBound * 3600, hi: from + hours.upperBound * 3600)
+            }
+        }
         .sheet(item: $draft) { EntryEditor(draft: $0) }
     }
 
@@ -189,6 +229,7 @@ struct DayView: View {
                 ForEach([8, 6, 5, 4, 3, 2, 1], id: \.self) { legendItems(limit: $0) }
             }
             Spacer(minLength: 0)
+            zoomControls
             Text("Colour by").foregroundStyle(Brand.muted).fixedSize()
             Picker("Colour by", selection: Binding(
                 get: { coloring },
@@ -202,6 +243,39 @@ struct DayView: View {
             .help("Colour the timeline by app or by project")
         }
         .font(.caption)
+    }
+
+    /// Zoom out, zoom in and back to the whole day. Pinching on the trackpad does the same,
+    /// and a two-finger swipe sideways moves along the day while zoomed in.
+    private var zoomControls: some View {
+        HStack(spacing: 4) {
+            if isZoomed {
+                Text("\(Clock.time(shownWindow.lo)) – \(Clock.time(shownWindow.hi))")
+                    .font(Brand.mono(11))
+                    .foregroundStyle(Brand.muted)
+                    .fixedSize()
+                    .padding(.trailing, 4)
+            }
+            Button { zoom(by: 0.5) } label: { Image(systemName: "minus.magnifyingglass") }
+                .buttonStyle(.brandIcon)
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(!isZoomed)
+                .help("Zoom out (⌘−)")
+                .accessibilityLabel("Zoom out")
+            Button { zoom(by: 2, at: zoomAnchor) } label: { Image(systemName: "plus.magnifyingglass") }
+                .buttonStyle(.brandIcon)
+                .keyboardShortcut("=", modifiers: .command)
+                .disabled(shownWindow.span <= TimelineZoom.minSpan + 1)
+                .help("Zoom in (⌘+). Pinch on the trackpad to zoom where the pointer is.")
+                .accessibilityLabel("Zoom in")
+            Button("Fit") { zoom = nil }
+                .buttonStyle(.brandSecondary)
+                .controlSize(.small)
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(!isZoomed)
+                .help("Show the whole day (⌘0)")
+        }
+        .padding(.trailing, 8)
     }
 
     @ViewBuilder
@@ -431,17 +505,25 @@ struct TimelineStrip: View {
     @Environment(AppModel.self) private var model
     let lo: Double
     let hi: Double
+    /// Midnight at the start of the day shown, so time labels fall on round times.
+    let dayStart: Double
     let activities: [Activity]
     let entries: [TimeEntry]
     let showNow: Bool
+    let zoomed: Bool
     /// The lane colour of an activity, and its app's colour when the lane is coloured by app.
     let color: (Activity) -> Color
     let appColor: ((Activity) -> Color)?
     let onSelect: (Double, Double) -> Void
     let onOpenEntry: (TimeEntry) -> Void
+    /// Zoom by a factor (above 1 is closer) around a time, and slide by seconds.
+    let onZoom: (Double, Double) -> Void
+    let onPan: (Double) -> Void
 
     @State private var drag: ClosedRange<Double>?
     @State private var hover: Double?
+    @State private var wheel = WheelMonitor()
+    @State private var pinch: CGFloat = 1
 
     private let axisHeight: CGFloat = 18
     private let entryTop: CGFloat = 22
@@ -465,6 +547,8 @@ struct TimelineStrip: View {
                 let width = max(1, geo.size.width)
                 let scale = width / CGFloat(hi - lo)
                 let time: (CGFloat) -> Double = { x in lo + Double(min(max(0, x), width) / scale) }
+                let _ = wheel.configure(secondsPerPoint: Double(1 / scale), zoomed: zoomed,
+                                        onZoom: onZoom, onPan: onPan)
 
                 ZStack(alignment: .topLeading) {
                     Canvas { context, size in
@@ -518,14 +602,29 @@ struct TimelineStrip: View {
                             drag = nil
                         }
                 )
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .onChanged { value in
+                            let factor = Double(value.magnification / pinch)
+                            pinch = value.magnification
+                            onZoom(factor, time(value.startAnchor.x * width))
+                        }
+                        .onEnded { _ in pinch = 1 }
+                )
                 .onContinuousHover { phase in
                     switch phase {
-                    case .active(let point): hover = time(point.x)
-                    case .ended: hover = nil
+                    case .active(let point):
+                        hover = time(point.x)
+                        wheel.pointer = hover
+                    case .ended:
+                        hover = nil
+                        wheel.pointer = nil
                     }
                 }
             }
             .frame(height: height)
+            .onAppear { wheel.start() }
+            .onDisappear { wheel.stop() }
             .zIndex(1)
 
             Text(readout)
@@ -566,26 +665,26 @@ struct TimelineStrip: View {
         context.fill(Path(roundedRect: entryLane, cornerRadius: 5), with: .color(Brand.track.opacity(0.55)))
         context.fill(Path(roundedRect: activityLane, cornerRadius: 5), with: .color(Brand.track))
 
-        // Hour grid and labels.
-        let hourWidth = 3600 * scale
-        let step = hourWidth >= 44 ? 1 : (hourWidth >= 22 ? 2 : 4)
-        var hour = lo
-        var index = 0
-        while hour <= hi + 1 {
-            let x = CGFloat(hour - lo) * scale
-            if index % step == 0 {
-                var line = Path()
-                line.move(to: CGPoint(x: x, y: axisHeight))
-                line.addLine(to: CGPoint(x: x, y: size.height))
-                context.stroke(line, with: .color(Brand.hairline), lineWidth: 1)
-                if hour < hi {
-                    let label = Date(timeIntervalSince1970: hour).formatted(.dateTime.hour())
-                    context.draw(Text(label).font(Brand.mono(10)).foregroundStyle(Brand.muted),
-                                 at: CGPoint(x: x + 3, y: 0), anchor: .topLeading)
-                }
+        // Time grid and labels: hours when the whole day shows, down to five minutes zoomed in.
+        let step = TimelineZoom.tickStep(pointsPerSecond: Double(scale))
+        var tick = dayStart + ((lo - dayStart) / step).rounded(.up) * step
+        while tick <= hi + 1 {
+            let x = CGFloat(tick - lo) * scale
+            let onHour = (tick - dayStart).truncatingRemainder(dividingBy: 3600) == 0
+            var line = Path()
+            line.move(to: CGPoint(x: x, y: axisHeight))
+            line.addLine(to: CGPoint(x: x, y: size.height))
+            context.stroke(line, with: .color(Brand.hairline.opacity(onHour ? 1 : 0.6)), lineWidth: 1)
+            // A label needs room to its right before the strip ends.
+            if CGFloat(hi - tick) * scale >= 30 {
+                let date = Date(timeIntervalSince1970: tick)
+                let label = onHour
+                    ? date.formatted(.dateTime.hour())
+                    : Self.minuteLabel(date)
+                context.draw(Text(label).font(Brand.mono(10)).foregroundStyle(onHour ? Brand.muted : Brand.muted.opacity(0.8)),
+                             at: CGPoint(x: x + 3, y: 0), anchor: .topLeading)
             }
-            hour += 3600
-            index += 1
+            tick += step
         }
 
         // Activity, coloured by app or by project.
@@ -609,6 +708,17 @@ struct TimelineStrip: View {
                 context.stroke(line, with: .color(Brand.signal), lineWidth: 2)
             }
         }
+    }
+
+    private static let uses12Hour = (DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "")
+        .contains("a")
+
+    /// "2:15" between hour labels, with no AM or PM and no leading zero; "14:15" on a 24-hour clock.
+    private static func minuteLabel(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let hour = parts.hour ?? 0, minute = parts.minute ?? 0
+        let shown = uses12Hour ? (hour % 12 == 0 ? 12 : hour % 12) : hour
+        return "\(shown):" + String(format: "%02d", minute)
     }
 
     private var readout: String {
@@ -684,5 +794,65 @@ private struct ActivityHoverCard: View {
         .background(Brand.surface, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Brand.hairline))
         .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+    }
+}
+
+/// Sideways swipes and ⌘-scrolling over the timeline, which SwiftUI has no gesture for.
+/// Only events over the strip are taken; scrolling the page up and down passes through.
+@MainActor
+final class WheelMonitor {
+    /// The time under the pointer, or nil when the pointer is elsewhere.
+    var pointer: Double?
+    private var token: Any?
+    private var secondsPerPoint: Double = 1
+    private var zoomed = false
+    private var onZoom: ((Double, Double) -> Void)?
+    private var onPan: ((Double) -> Void)?
+
+    func configure(secondsPerPoint: Double, zoomed: Bool,
+                   onZoom: @escaping (Double, Double) -> Void, onPan: @escaping (Double) -> Void) {
+        self.secondsPerPoint = secondsPerPoint
+        self.zoomed = zoomed
+        self.onZoom = onZoom
+        self.onPan = onPan
+    }
+
+    func start() {
+        guard token == nil else { return }
+        token = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            // Local monitors run on the main thread. Only the deltas cross into the main actor.
+            let step = Wheel(dx: Double(event.scrollingDeltaX), dy: Double(event.scrollingDeltaY),
+                             precise: event.hasPreciseScrollingDeltas,
+                             command: event.modifierFlags.contains(.command))
+            let taken = MainActor.assumeIsolated { self?.handle(step) ?? false }
+            return taken ? nil : event
+        }
+    }
+
+    func stop() {
+        if let token { NSEvent.removeMonitor(token) }
+        token = nil
+    }
+
+    private struct Wheel: Sendable {
+        let dx: Double
+        let dy: Double
+        let precise: Bool
+        let command: Bool
+    }
+
+    private func handle(_ step: Wheel) -> Bool {
+        guard let pointer else { return false }
+        // A mouse wheel moves in lines, a trackpad in points.
+        let unit: Double = step.precise ? 1 : 12
+        let dx = step.dx * unit
+        let dy = step.dy * unit
+        if step.command, abs(dy) > abs(dx) {
+            onZoom?(exp(dy * 0.01), pointer)
+            return true
+        }
+        guard zoomed, abs(dx) > abs(dy) else { return false }
+        onPan?(-dx * secondsPerPoint)
+        return true
     }
 }

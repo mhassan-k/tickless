@@ -16,6 +16,8 @@ final class DemoStage {
     var reportsLower = false
     /// Overrides the timeline's colour choice, so a capture does not depend on the saved one.
     var coloring: TimelineColoring? = DebugSnapshots.active ? .app : nil
+    /// Hours of the day the timeline starts zoomed to, from TICKLESS_SNAPSHOT_ZOOM=1.5-3.5.
+    var zoomHours: ClosedRange<Double>? = DebugSnapshots.zoomHours
 }
 
 /// Development aid: launched with TICKLESS_SNAPSHOT_DIR set, the app walks through its
@@ -33,6 +35,14 @@ enum DebugSnapshots {
     /// so those states can be captured without a pointer.
     nonisolated static let hoverHour: Double? = ProcessInfo.processInfo.environment["TICKLESS_SNAPSHOT_DIR"] == nil
         ? nil : ProcessInfo.processInfo.environment["TICKLESS_SNAPSHOT_HOVER"].flatMap(Double.init)
+
+    nonisolated static let zoomHours: ClosedRange<Double>? = {
+        let env = ProcessInfo.processInfo.environment
+        guard env["TICKLESS_SNAPSHOT_DIR"] != nil,
+              let parts = env["TICKLESS_SNAPSHOT_ZOOM"]?.split(separator: "-").compactMap({ Double($0) }),
+              parts.count == 2, parts[0] < parts[1] else { return nil }
+        return parts[0]...parts[1]
+    }()
 
     @MainActor
     static func runIfRequested(model: AppModel) {

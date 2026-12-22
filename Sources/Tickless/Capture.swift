@@ -64,6 +64,11 @@ enum SystemState {
         return held > 0
     }
 
+    /// The login session right now: locked or not, and whether this user is the one in front.
+    static func session() -> [String: Any]? {
+        CGSessionCopyCurrentDictionary() as? [String: Any]
+    }
+
     static var accessibilityGranted: Bool { AXIsProcessTrusted() }
 
     static func openPrivacySettings(_ pane: String) {
@@ -310,6 +315,7 @@ final class WindowInspector: @unchecked Sendable {
     private static func source(for bundleID: String) -> String {
         if BrowserKind.of(bundleID) == .safari {
             return """
+            with timeout of 3 seconds
             tell application id "\(bundleID)"
                 if (count of documents) is 0 then return ""
                 set d to front document
@@ -323,9 +329,11 @@ final class WindowInspector: @unchecked Sendable {
                 end try
                 return u & linefeed & "normal" & linefeed & t
             end tell
+            end timeout
             """
         }
         return """
+        with timeout of 3 seconds
         tell application id "\(bundleID)"
             if (count of windows) is 0 then return ""
             set w to front window
@@ -346,6 +354,7 @@ final class WindowInspector: @unchecked Sendable {
             end try
             return u & linefeed & m & linefeed & t
         end tell
+        end timeout
         """
     }
 }

@@ -21,8 +21,10 @@ final class Tracker {
     private let focus = FocusWatcher()
     private var lastFocusTick: Double = 0
     private var timer: Timer?
-    private var busy = false
-    private var asleep = false
+    private var capture = CaptureSlot()
+    private let lockWatch = ImmediateObserver()
+    private var activity: NSObjectProtocol?
+    private var away = false
     private var idle = false
     private var mediaActiveUntil: Double = 0
 
@@ -57,6 +59,13 @@ final class Tracker {
     }
 
     func start() {
+        // A menu-bar app with no window in front is a candidate for App Nap, which can hold
+        // the two-second timer back for minutes. This keeps it on time and still lets the Mac sleep.
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: .userInitiatedAllowingIdleSystemSleep, reason: "Tracking the app in front")
+        // No single Accessibility call may hold the capture queue for long.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
+
         let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -64,32 +73,31 @@ final class Tracker {
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
 
+        // These only prompt a fresh look: each tick reads the real lock state itself, so a
+        // notification that comes late, out of order or not at all cannot leave tracking off.
         let workspace = NSWorkspace.shared.notificationCenter
-        let sleepers: [Notification.Name] = [
+        let leaving: [Notification.Name] = [
             NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
             NSWorkspace.sessionDidResignActiveNotification,
         ]
-        let wakers: [Notification.Name] = [
+        let returning: [Notification.Name] = [
             NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification,
             NSWorkspace.sessionDidBecomeActiveNotification,
         ]
-        for name in sleepers {
+        for name in leaving {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.setAsleep(true) }
+                MainActor.assumeIsolated { self?.leaving() }
             }
         }
-        for name in wakers {
+        for name in returning {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.setAsleep(false) }
+                MainActor.assumeIsolated { self?.returning() }
             }
         }
-        let distributed = DistributedNotificationCenter.default()
-        distributed.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.setAsleep(true) }
-        }
-        distributed.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.setAsleep(false) }
-        }
+        // Delivered at once even while Tickless is in the background. By default macOS holds
+        // these back until the app is next opened and then hands them over in a burst.
+        lockWatch.observe("com.apple.screenIsLocked") { [weak self] in self?.leaving() }
+        lockWatch.observe("com.apple.screenIsUnlocked") { [weak self] in self?.returning() }
         // Switching apps is recorded at once rather than on the next tick.
         workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -112,17 +120,22 @@ final class Tracker {
     /// Finishes the current activity before the app quits.
     func stop() {
         timer?.invalidate()
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
         focus.stop()
         recorder.close(at: Date().timeIntervalSince1970)
     }
 
-    private func setAsleep(_ value: Bool) {
-        asleep = value
-        if value {
-            recorder.close()
-            onUpdate?(.asleep, false)
-        } else {
-            tick()
+    /// Sleeping, locking or the screens going dark: finish the current stretch now.
+    private func leaving() {
+        recorder.close(at: Date().timeIntervalSince1970)
+        onUpdate?(.asleep, false)
+    }
+
+    /// Waking or unlocking: look now, and once more when the app in front has settled.
+    private func returning() {
+        tick()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            MainActor.assumeIsolated { self?.tick() }
         }
     }
 
@@ -132,7 +145,13 @@ final class Tracker {
             onUpdate?(.paused, false)
             return
         }
-        if asleep || busy { return }
+        // Read fresh every time rather than remembered from a notification.
+        away = Presence.isAway(session: SystemState.session())
+        if away {
+            recorder.close(at: now)
+            onUpdate?(.asleep, false)
+            return
+        }
 
         // Idle: no input for a while, and nothing (a video, a call) keeping the display awake.
         let lastInput = now - SystemState.secondsSinceInput()
@@ -157,21 +176,26 @@ final class Tracker {
         let app = FrontApp(pid: front.processIdentifier, bundleID: bundleID, name: front.localizedName ?? bundleID)
         focus.watch(pid: app.pid)
 
-        busy = true
+        guard let id = capture.begin(at: now) else {
+            // The last capture has not come back. If it is hanging, keep counting the app in
+            // front without its window details rather than stopping until it returns.
+            if capture.isStalled(at: now) { handle(app, WindowInspector.Info(), at: now) }
+            return
+        }
         let inspector = self.inspector
         captureQueue.async {
             let info = inspector.inspect(app)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    self.busy = false
-                    self.handle(app, info, at: now)
+                    let finished = Date().timeIntervalSince1970
+                    if self.capture.finish(id, at: finished) { self.handle(app, info, at: now) }
                 }
             }
         }
     }
 
     private func handle(_ app: FrontApp, _ info: WindowInspector.Info, at time: Double) {
-        guard !paused, !asleep, !idle else { return }
+        guard !paused, !away, !idle else { return }
         if info.isPrivate {
             recorder.close(at: time)
             onUpdate?(.privateBrowsing, false)
@@ -186,5 +210,29 @@ final class Tracker {
         }
         let started = recorder.record(sample)
         onUpdate?(.tracking(sample), started)
+    }
+}
+
+/// Distributed notifications delivered at once, even while the app is in the background.
+/// The block-based observer API leaves them held until the app is next made active.
+final class ImmediateObserver: NSObject {
+    private var handlers: [String: @MainActor () -> Void] = [:]
+
+    func observe(_ name: String, _ handler: @escaping @MainActor () -> Void) {
+        handlers[name] = handler
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(received(_:)), name: .init(name), object: nil,
+            suspensionBehavior: .deliverImmediately)
+    }
+
+    @objc private func received(_ note: Notification) {
+        let handler = handlers[note.name.rawValue]
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { handler?() }
+        }
+    }
+
+    deinit {
+        DistributedNotificationCenter.default().removeObserver(self)
     }
 }

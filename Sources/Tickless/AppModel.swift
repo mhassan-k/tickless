@@ -28,6 +28,7 @@ final class AppModel {
     private(set) var browsers: [BrowserStatus] = []
 
     private(set) var paused = false
+    @ObservationIgnored private let mcpWatch = ImmediateObserver()
     private(set) var idleMinutes = 3
     private(set) var countMediaAsActive = true
     private(set) var opensAtLogin = false
@@ -102,10 +103,8 @@ final class AppModel {
             MainActor.assumeIsolated { self?.recheckAccessibility() }
         }
         // An AI assistant added an entry or filed activity through the MCP server.
-        DistributedNotificationCenter.default().addObserver(forName: MCPSettings.dataChanged, object: nil,
-                                                            queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.dataChanged() }
-        }
+        // Delivered at once, so the change shows even while the window is in the background.
+        mcpWatch.observe(MCPSettings.dataChanged.rawValue) { [weak self] in self?.dataChanged() }
         configureLoginItem()
     }
 
