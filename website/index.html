@@ -22,7 +22,6 @@
       </a>
       <nav class="nav" aria-label="Main">
         <a href="index.html#today">Features</a>
-        <a href="pricing.html">Pricing</a>
         <a href="roadmap.html">Roadmap</a>
         <a href="https://github.com/mhassan-k/tickless">GitHub</a>
         <a class="btn small" href="https://github.com/mhassan-k/tickless/releases/latest">Download</a>
@@ -38,9 +37,9 @@
         <p class="lede">Tickless sits in the menu bar and writes down what you actually did. Your rules turn that into projects. Every second stays on your Mac.</p>
         <div class="actions">
           <a class="btn" href="https://github.com/mhassan-k/tickless/releases/latest">Download for Mac</a>
-          <a class="btn secondary" href="pricing.html">See the plans</a>
+          <a class="btn secondary" href="https://github.com/mhassan-k/tickless">Star on GitHub</a>
         </div>
-        <p class="fine mono muted">1.5 MB disk image · MIT licence · no account</p>
+        <p class="fine mono muted">2.6 MB disk image · MIT licence · no account</p>
       </div>
     </div>
 
@@ -49,9 +48,9 @@
         <figure class="shot">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="assets/timeline-dark.png">
-            <img src="assets/timeline.png" width="2480" height="1640" alt="The Tickless timeline. A day is drawn as a strip of coloured project blocks, with a card showing the browser tab that was in front at 10:24.">
+            <img src="assets/timeline.png" width="2480" height="1640" alt="The Tickless timeline. A morning is drawn as a strip with one colour per app, and a card shows the Xcode file that was in front at 10:15.">
           </picture>
-          <figcaption>The timeline. Hover any moment to see the window or tab that was in front.</figcaption>
+          <figcaption>The timeline. Point at any moment to see the window or tab that was in front. The data in these pictures is made up.</figcaption>
         </figure>
       </div>
     </section>
@@ -131,6 +130,18 @@
             <h3>It shows the pattern</h3>
             <p>Hours per day by project, time of day hour by hour, days of the week, and a productivity score from your own ratings.</p>
           </div>
+          <div class="cell">
+            <h3>It answers questions about your time</h3>
+            <p>Connect Claude, Codex or the Gemini CLI and ask what you worked on this week. It is off until you turn it on, and read only until you say otherwise.</p>
+          </div>
+          <div class="cell">
+            <h3>It writes the summary for you</h3>
+            <p>A short account of a day or a week, written on your Mac or with your own key for Claude, OpenAI or Gemini. You see what is sent before it goes.</p>
+          </div>
+          <div class="cell">
+            <h3>It lets you look closer</h3>
+            <p>Zoom the day down to five minute labels. Ignore a stretch you do not want counted, and restore it later. Nothing is deleted.</p>
+          </div>
         </div>
 
         <div class="shot-pair" style="margin-top: 28px">
@@ -139,22 +150,43 @@
             <figcaption>Where the day went.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/reports.png" width="2480" height="2048" loading="lazy" alt="The Reports screen, with hours per day, time of day and days of the week.">
+            <img src="assets/reports.png" width="2480" height="2040" loading="lazy" alt="The Reports screen, with hours per day, time of day, days of the week, and totals by project and by app.">
             <figcaption>Where the week went.</figcaption>
+          </figure>
+        </div>
+
+        <div class="shot-pair" style="margin-top: 20px">
+          <figure class="shot">
+            <img src="assets/timeline-zoom.png" width="2480" height="1640" loading="lazy" alt="The timeline zoomed in to one hour, from 9:45 to 10:45, with a label every five minutes and an Ignore button on each tracked stretch.">
+            <figcaption>One hour of the day, five minutes at a time.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/integrations.png" width="2480" height="1640" loading="lazy" alt="The Integrations screen. The AI assistants switch is on, with connect choices for Claude Code, Claude Desktop, Codex and Gemini CLI, and a list of what an assistant can do.">
+            <figcaption>Let an assistant read your time. Off until you switch it on.</figcaption>
+          </figure>
+        </div>
+
+        <div class="shot-pair" style="margin-top: 20px">
+          <figure class="shot">
+            <img src="assets/entries.png" width="2480" height="1640" loading="lazy" alt="The Time Entries screen, a table of entries with project, hours, amount and a status of not billable, billable, billed or paid, with totals for each status.">
+            <figcaption>Time entries, ready to bill.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/timeline-dark.png" width="2480" height="1640" loading="lazy" alt="The timeline in dark mode.">
+            <figcaption>Dark mode has its own palette.</figcaption>
           </figure>
         </div>
       </div>
     </section>
 
-    <section id="coming">
+    <section id="next">
       <div class="wrap">
         <div class="section-head">
-          <span class="status">Planned for 2027</span>
-          <h2>What is coming, and on which plan.</h2>
+          <span class="status">Planned</span>
+          <h2>What comes next.</h2>
           <p>None of this has shipped yet. The dates are plans and they can move. The <a href="roadmap.html">roadmap</a> has the detail.</p>
         </div>
 
-        <div class="group-title"><span class="tag free">Free</span><h3>Coming to the free app</h3></div>
         <div class="grid">
           <div class="cell">
             <div class="meta"><span class="when">Q1 2027</span></div>
@@ -163,8 +195,8 @@
           </div>
           <div class="cell">
             <div class="meta"><span class="when">Q1 2027</span></div>
-            <h3>Local API and MCP server</h3>
-            <p>A command line tool, an API on your own machine, and an MCP server. Ask Claude what you worked on this week.</p>
+            <h3>Local API and command line</h3>
+            <p>A command line tool and an API that listens only on your own machine, for scripts and other apps.</p>
           </div>
           <div class="cell">
             <div class="meta"><span class="when">Q1 2027</span></div>
@@ -172,57 +204,9 @@
             <p>Your meetings appear beside the timeline. One click turns a meeting into a time entry.</p>
           </div>
           <div class="cell">
-            <div class="meta"><span class="when">Q1 2027</span></div>
-            <h3>AI summaries on your Mac</h3>
-            <p>A written account of your day, made on the device or with your own API key. You see what is sent before it goes.</p>
-          </div>
-          <div class="cell">
             <div class="meta"><span class="when">Q1 2028</span></div>
             <h3>Windows app</h3>
-            <p>The same automatic tracking, rules and reports on Windows 11. Free, like the Mac app.</p>
-          </div>
-        </div>
-
-        <div class="group-title"><span class="tag pro">Pro</span><h3>Coming with Pro</h3></div>
-        <div class="grid">
-          <div class="cell">
-            <div class="meta"><span class="when">Q2 2027</span></div>
-            <h3>Encrypted cloud sync</h3>
-            <p>The same projects and time on every device you own. Records are sealed on your device. The server cannot read them.</p>
-          </div>
-          <div class="cell">
-            <div class="meta"><span class="when">Q2 2027</span></div>
-            <h3>Hosted AI summaries</h3>
-            <p>Daily summaries and a weekly digest with no key to manage.</p>
-          </div>
-          <div class="cell">
-            <div class="meta"><span class="when">Q3 2027</span></div>
-            <h3>Web and mobile companion</h3>
-            <p>See your day and add a meeting from a browser or your phone.</p>
-          </div>
-          <div class="cell">
-            <div class="meta"><span class="when">Q3 2027</span></div>
-            <h3>Connected task tools</h3>
-            <p>Linear, Jira and GitHub first. Time lines up with the issue it was spent on.</p>
-          </div>
-        </div>
-
-        <div class="group-title"><span class="tag team">Team</span><h3>Coming with Team</h3></div>
-        <div class="grid">
-          <div class="cell">
-            <div class="meta"><span class="when">Q4 2027</span></div>
-            <h3>Team reports</h3>
-            <p>Hours by project, client and person. Billable share and budget used. Export for invoicing.</p>
-          </div>
-          <div class="cell">
-            <div class="meta"><span class="when">Q4 2027</span></div>
-            <h3>Shared workspace</h3>
-            <p>Shared projects and rates. Members submit their week. Admins approve it.</p>
-          </div>
-          <div class="cell">
-            <div class="meta"><span class="when">Q4 2027</span></div>
-            <h3>Private by design</h3>
-            <p>An admin sees submitted time entries. An admin never sees window titles, addresses, apps or anyone's timeline.</p>
+            <p>The same automatic tracking, rules and reports on Windows 11.</p>
           </div>
         </div>
       </div>
@@ -230,78 +214,54 @@
 
     <section class="rule">
       <div class="wrap">
-        <span class="label">How the plans are split</span>
-        <blockquote style="margin-top: 16px">What runs on your computer is free. You pay for what runs on our servers, and for what serves a team.</blockquote>
+        <span class="label">Where it stands</span>
+        <blockquote style="margin-top: 16px">Tickless is new. It is free, and it is built in the open.</blockquote>
         <div class="promises">
           <div>
-            <h3>The free app stays whole</h3>
-            <p>No feature will move from Free to a paid plan. The app is MIT licensed and needs no account.</p>
+            <h3>Free to use</h3>
+            <p>Every feature is in the one app. There is no account and no trial.</p>
           </div>
           <div>
-            <h3>Export is always free</h3>
-            <p>If a subscription ends, sync pauses. Your data stays on your computer and still exports.</p>
+            <h3>Your data stays yours</h3>
+            <p>Everything is stored on your Mac. It exports to CSV whenever you want it.</p>
           </div>
           <div>
-            <h3>It is not staff monitoring</h3>
-            <p>Team reports are built from time entries that each member chooses to submit.</p>
+            <h3>Open source</h3>
+            <p>The code is on GitHub under the MIT licence. You can read how every second is recorded.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="plans">
+    <section id="contribute">
       <div class="wrap">
         <div class="section-head">
-          <span class="label">Plans</span>
-          <h2>One free app. Two plans on the way.</h2>
+          <span class="label">Get involved</span>
+          <h2>Help shape Tickless.</h2>
+          <p>Tickless has just launched. The best help right now is to use it and to say what is missing.</p>
         </div>
-        <div class="plans">
-          <div class="plan current">
-            <div class="plan-name"><h3>Free</h3><span class="status live">Available now</span></div>
-            <div class="price"><span class="amount">$0</span><span class="per">forever</span></div>
-            <p>The whole app on one computer.</p>
-            <div class="cta"><a class="btn" href="https://github.com/mhassan-k/tickless/releases/latest">Download for Mac</a></div>
-          </div>
-          <div class="plan">
-            <div class="plan-name"><h3>Pro</h3><span class="status">Planned · Q2 2027</span></div>
-            <div class="price"><span class="amount">$8</span><span class="per">a month</span></div>
-            <p>Planned price. Sync, the companion apps and hosted AI summaries.</p>
-            <div class="cta"><a class="btn secondary" href="pricing.html">Compare the plans</a></div>
-          </div>
-          <div class="plan">
-            <div class="plan-name"><h3>Team</h3><span class="status">Planned · Q4 2027</span></div>
-            <div class="price"><span class="amount">$12</span><span class="per">a seat a month</span></div>
-            <p>Planned price. A shared workspace with team reports.</p>
-            <div class="cta"><a class="btn secondary" href="pricing.html">Compare the plans</a></div>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <section class="waitlist" id="waitlist">
-      <div class="wrap">
-        <div class="copy">
-          <span class="label">Pro and Team</span>
-          <h2>Hear when Pro is ready.</h2>
-          <p>One email when a paid plan opens. Nothing else.</p>
-        </div>
-        <div>
-          <form data-waitlist hidden novalidate>
-            <label for="waitlist-email">Your email address</label>
-            <div class="row">
-              <input id="waitlist-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
-              <select id="waitlist-plan" name="plan" aria-label="Plan you are interested in">
-                <option value="pro">Pro</option>
-                <option value="team">Team</option>
-              </select>
-              <button class="btn" type="submit">Join the waitlist</button>
-            </div>
-            <p class="form-msg" role="status"></p>
-          </form>
-          <div class="fallback" data-waitlist-fallback>
-            <p>The email list is not open yet. For now, the surest way to hear about a release is to watch the project on GitHub.</p>
-            <a class="btn secondary" href="https://github.com/mhassan-k/tickless/releases">Watch releases on GitHub</a>
+        <div class="grid">
+          <div class="cell">
+            <h3>Use it for a week</h3>
+            <p>Download the app and let it track a real week. That is the fastest way to find what works and what does not.</p>
+            <p><a href="https://github.com/mhassan-k/tickless/releases/latest">Download for Mac</a></p>
           </div>
+          <div class="cell">
+            <h3>Say what is missing</h3>
+            <p>Open an issue on GitHub, or choose Send feedback in the app's Help menu. Both end up in the same list.</p>
+            <p><a href="https://github.com/mhassan-k/tickless/issues">Open an issue</a></p>
+          </div>
+          <div class="cell">
+            <h3>Contribute code</h3>
+            <p>It is a Swift package with no third party dependencies. The README lists the checks that every change must pass.</p>
+            <p><a href="https://github.com/mhassan-k/tickless">Read the source</a></p>
+          </div>
+        </div>
+
+        <div class="actions" style="margin-top: 28px">
+          <a class="btn" href="https://github.com/mhassan-k/tickless">Star on GitHub</a>
+          <a class="btn secondary" href="https://github.com/mhassan-k/tickless/releases">Watch releases</a>
         </div>
       </div>
     </section>
@@ -311,15 +271,14 @@
     <div class="wrap">
       <p>Tickless is open source under the MIT licence. This site sets no cookies and loads nothing from third parties.</p>
       <nav aria-label="Footer">
-        <a href="pricing.html">Pricing</a>
         <a href="roadmap.html">Roadmap</a>
         <a href="https://github.com/mhassan-k/tickless">GitHub</a>
+        <a href="https://github.com/mhassan-k/tickless/issues">Issues</a>
         <a href="https://github.com/mhassan-k/tickless/releases">Releases</a>
         <a href="https://github.com/mhassan-k/tickless/blob/main/LICENSE">Licence</a>
       </nav>
     </div>
   </footer>
 
-  <script src="site.js"></script>
 </body>
 </html>

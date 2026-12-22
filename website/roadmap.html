@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tickless roadmap</title>
-  <meta name="description" content="What Tickless plans to ship in 2027 and 2028: CSV import, a local API and MCP server, calendar and task integrations, AI summaries, cloud sync, companion apps, team reports and a Windows app.">
+  <meta name="description" content="What Tickless has shipped and what is planned next: CSV import, a local API, Apple Calendar and Reminders, and a Windows app.">
   <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -19,7 +19,6 @@
       </a>
       <nav class="nav" aria-label="Main">
         <a href="index.html#today">Features</a>
-        <a href="pricing.html">Pricing</a>
         <a href="roadmap.html" aria-current="page">Roadmap</a>
         <a href="https://github.com/mhassan-k/tickless">GitHub</a>
         <a class="btn small" href="https://github.com/mhassan-k/tickless/releases/latest">Download</a>
@@ -49,12 +48,15 @@
               <span class="status live">Shipped</span>
             </div>
             <div class="stop-body">
-              <h2>The free Mac app</h2>
+              <h2>The Mac app</h2>
               <div class="items">
                 <div class="item">
                   <h3>Tickless 0.1 for macOS</h3>
                   <p>Automatic tracking, projects and rules, the timeline, activities, reports, time entries with billing status, and CSV export.</p>
-                  <div class="tags"><span class="tag free">Free</span></div>
+                </div>
+                <div class="item">
+                  <h3>Tickless 0.2: assistants and summaries</h3>
+                  <p>An MCP server so Claude, Codex or the Gemini CLI can answer questions about your time. AI summaries on your Mac, or with your own key. Timeline zoom, colours by app, and Ignore.</p>
                 </div>
               </div>
               <div class="actions"><a class="btn" href="https://github.com/mhassan-k/tickless/releases/latest">Download for Mac</a></div>
@@ -68,106 +70,19 @@
               <span class="status">Planned</span>
             </div>
             <div class="stop-body">
-              <h2>More in the free app</h2>
+              <h2>Next in the app</h2>
               <div class="items">
                 <div class="item">
                   <h3>CSV import</h3>
                   <p>Bring past time from Toggl, Clockify, Harvest, Timing or any spreadsheet. A preview shows what will be added. One click undoes an import.</p>
-                  <div class="tags"><span class="tag free">Free</span></div>
                 </div>
                 <div class="item">
-                  <h3>Local API and MCP server</h3>
-                  <p>A command line tool, an API that listens only on your own machine, and an MCP server so an AI assistant can answer questions about your time. Off until you turn it on.</p>
-                  <div class="tags"><span class="tag free">Free</span></div>
+                  <h3>Local API and command line</h3>
+                  <p>A command line tool and an API that listens only on your own machine. Off until you turn it on.</p>
                 </div>
                 <div class="item">
                   <h3>Apple Calendar and Reminders</h3>
                   <p>Meetings appear in a lane above the timeline. One click turns a meeting into a time entry. This covers any account you have added to Calendar on your Mac.</p>
-                  <div class="tags"><span class="tag free">Free</span></div>
-                </div>
-                <div class="item">
-                  <h3>AI summaries on your Mac</h3>
-                  <p>A short written account of a day or a week. It runs on the device, or with your own API key. You can read exactly what is sent before it goes.</p>
-                  <div class="tags"><span class="tag free">Free</span></div>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <article class="stop">
-            <div class="stop-when">
-              <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="mark-ring" cx="50" cy="50" r="40"/></svg>
-              <span class="quarter">Q2 2027</span>
-              <span class="status">Planned</span>
-            </div>
-            <div class="stop-body">
-              <h2>Pro opens</h2>
-              <div class="items">
-                <div class="item">
-                  <h3>Encrypted cloud sync</h3>
-                  <p>The same projects, rules and time on every device you own. Each record is sealed on your device before upload. The server cannot read it.</p>
-                  <div class="tags"><span class="tag pro">Pro</span></div>
-                </div>
-                <div class="item">
-                  <h3>Hosted AI summaries</h3>
-                  <p>Daily summaries and a weekly digest with no key to manage.</p>
-                  <div class="tags"><span class="tag pro">Pro</span></div>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <article class="stop">
-            <div class="stop-when">
-              <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="mark-ring" cx="50" cy="50" r="40"/></svg>
-              <span class="quarter">Q3 2027</span>
-              <span class="status">Planned</span>
-            </div>
-            <div class="stop-body">
-              <h2>Away from your desk</h2>
-              <div class="items">
-                <div class="item">
-                  <h3>Web companion</h3>
-                  <p>Your timeline, time entries and reports in a browser. Records are opened in the browser, so the server still cannot read them.</p>
-                  <div class="tags"><span class="tag pro">Pro</span></div>
-                </div>
-                <div class="item">
-                  <h3>Mobile companion</h3>
-                  <p>See today's total and add a meeting from your phone. It works on iPhone and Android.</p>
-                  <div class="tags"><span class="tag pro">Pro</span></div>
-                </div>
-                <div class="item">
-                  <h3>Connected task tools</h3>
-                  <p>Linear, Jira and GitHub first. Tickless already spots issue keys in window titles. Connecting a tool adds the issue's name and project.</p>
-                  <div class="tags"><span class="tag pro">Pro</span></div>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <article class="stop">
-            <div class="stop-when">
-              <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="mark-ring" cx="50" cy="50" r="40"/></svg>
-              <span class="quarter">Q4 2027</span>
-              <span class="status">Planned</span>
-            </div>
-            <div class="stop-body">
-              <h2>Team opens</h2>
-              <div class="items">
-                <div class="item">
-                  <h3>Shared workspace</h3>
-                  <p>Shared projects and rates. Each member submits their week and sees exactly what is sent.</p>
-                  <div class="tags"><span class="tag team">Team</span></div>
-                </div>
-                <div class="item">
-                  <h3>Team reports</h3>
-                  <p>Hours by project, client and person. Billable share, budget used and an export for invoicing. Admins see submitted entries, never windows or timelines.</p>
-                  <div class="tags"><span class="tag team">Team</span></div>
-                </div>
-                <div class="item">
-                  <h3>Approval and roles</h3>
-                  <p>Approve a week or send it back with a note. Owner, admin, manager and member roles.</p>
-                  <div class="tags"><span class="tag team">Team</span></div>
                 </div>
               </div>
             </div>
@@ -184,10 +99,35 @@
               <div class="items">
                 <div class="item">
                   <h3>Windows app</h3>
-                  <p>The same automatic tracking, rules, timeline and reports on Windows 11. The app is free. Sync between a Mac and a PC needs Pro.</p>
-                  <div class="tags"><span class="tag free">Free</span></div>
+                  <p>The same automatic tracking, rules, timeline and reports on Windows 11.</p>
                 </div>
               </div>
+            </div>
+          </article>
+
+          <article class="stop">
+            <div class="stop-when">
+              <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="mark-ring" cx="50" cy="50" r="40"/></svg>
+              <span class="quarter">Later</span>
+              <span class="status">Not decided</span>
+            </div>
+            <div class="stop-body">
+              <h2>Ideas that need a server</h2>
+              <div class="items">
+                <div class="item">
+                  <h3>Sync between your devices</h3>
+                  <p>The same projects, rules and time on every device you own, sealed on the device so a server cannot read it.</p>
+                </div>
+                <div class="item">
+                  <h3>A companion for the web and the phone</h3>
+                  <p>See your day and add a meeting when you are away from your desk.</p>
+                </div>
+                <div class="item">
+                  <h3>A shared workspace for teams</h3>
+                  <p>Shared projects and reports built only from the time each person chooses to submit.</p>
+                </div>
+              </div>
+              <p class="note">These have no date yet, and how they would be offered is not decided. If you would use one, please say so in an issue.</p>
             </div>
           </article>
 
@@ -195,30 +135,14 @@
       </div>
     </section>
 
-    <section class="waitlist" id="waitlist">
+    <section class="rule" id="contribute">
       <div class="wrap">
-        <div class="copy">
-          <span class="label">Pro and Team</span>
-          <h2>Hear when Pro is ready.</h2>
-          <p>One email when a paid plan opens. Nothing else.</p>
-        </div>
-        <div>
-          <form data-waitlist hidden novalidate>
-            <label for="waitlist-email">Your email address</label>
-            <div class="row">
-              <input id="waitlist-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
-              <select id="waitlist-plan" name="plan" aria-label="Plan you are interested in">
-                <option value="pro">Pro</option>
-                <option value="team">Team</option>
-              </select>
-              <button class="btn" type="submit">Join the waitlist</button>
-            </div>
-            <p class="form-msg" role="status"></p>
-          </form>
-          <div class="fallback" data-waitlist-fallback>
-            <p>The email list is not open yet. For now, the surest way to hear about a release is to watch the project on GitHub.</p>
-            <a class="btn secondary" href="https://github.com/mhassan-k/tickless/releases">Watch releases on GitHub</a>
-          </div>
+        <span class="label">Get involved</span>
+        <blockquote style="margin-top: 16px">Tell us what should come first.</blockquote>
+        <p style="margin-top: 16px; color: var(--muted); max-width: var(--read)">Tickless has just launched, and this plan is not fixed. An issue on GitHub is the best way to ask for a feature or to offer help with one.</p>
+        <div class="actions" style="margin-top: 24px">
+          <a class="btn" href="https://github.com/mhassan-k/tickless/issues">Open an issue</a>
+          <a class="btn secondary" href="https://github.com/mhassan-k/tickless/releases">Watch releases</a>
         </div>
       </div>
     </section>
@@ -229,7 +153,6 @@
       <p>Tickless is open source under the MIT licence. This site sets no cookies and loads nothing from third parties.</p>
       <nav aria-label="Footer">
         <a href="index.html">Home</a>
-        <a href="pricing.html">Pricing</a>
         <a href="https://github.com/mhassan-k/tickless">GitHub</a>
         <a href="https://github.com/mhassan-k/tickless/releases">Releases</a>
         <a href="https://github.com/mhassan-k/tickless/blob/main/LICENSE">Licence</a>
@@ -237,6 +160,5 @@
     </div>
   </footer>
 
-  <script src="site.js"></script>
 </body>
 </html>

@@ -694,36 +694,25 @@ The website is built and sits in [`website/`](../website/). It has no build step
 
 | Page | Job |
 | --- | --- |
-| [`index.html`](../website/index.html) | Explain the product. Offer the free download. Show what is coming and on which plan. |
-| [`pricing.html`](../website/pricing.html) | Compare Free, Pro and Team. Full feature table. Questions and answers. |
-| [`roadmap.html`](../website/roadmap.html) | The eight features by quarter, with their plan. |
+| [`index.html`](../website/index.html) | Explain the product. Offer the free download. Show what comes next. Ask for users and contributors. |
+| [`roadmap.html`](../website/roadmap.html) | What has shipped and what is planned, by quarter. |
+
+**Paid plans are on hold (22 December 2026).** The site launched without a pricing page, without plan names and without a waitlist. The goal for now is users and contributions. Pro and Team come back to the site once the paid service is clearly defined. The pricing page and the waitlist script are in the git history.
 
 **Rules the site follows.**
 
-- **It says what is true today.** Free is "Available now". Pro and Team are "Planned" with a date. No feature is shown as shipped before it ships.
+- **It says what is true today.** The app is "Available now". No feature is shown as shipped before it ships.
 - **It has no invented proof.** No testimonials, no user counts, no logos.
 - **It loads nothing from a third party.** System fonts, local images, no cookies, no analytics. That matches the product.
 - **It uses the app's brand.** Ink on paper, monospaced figures, and the signal colour only for what is live.
-
-**The waitlist.** The forms are in place and switched off. Set `WAITLIST_ENDPOINT` at the top of [`website/site.js`](../website/site.js) to turn them on. Until then each form shows a link to watch releases on GitHub.
-
-The simplest endpoint is one Supabase table and one Edge Function:
-
-```
-waitlist(id, email UNIQUE, plan, created_at, confirmed_at)
-```
-
-Send one confirmation email. Send nothing else until the launch.
 
 **To publish.**
 
 1. Choose a domain. Check `tickless.app` and `gettickless.com`.
 2. Deploy the `website/` folder to Vercel or GitHub Pages.
-3. Create the waitlist table and set the endpoint.
-4. Write the privacy policy and terms pages before taking any email address.
-5. Point the README at the site.
+3. Point the README at the site.
 
-**Updating the site at each release.** Change the status of the shipped feature in three places: the "coming" cards on the home page, the table on the pricing page, and the entry on the roadmap page.
+**Updating the site at each release.** Change the status of the shipped feature in two places: the "What comes next" cards on the home page and the entry on the roadmap page.
 
 ---
 

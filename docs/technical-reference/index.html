@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tickless technical reference</title>
-<meta name="claude:search" content="Technical reference for Tickless, a time tracker for macOS. It lists every feature with its status and plan, and gives the design of each one: capture, storage schema, the MCP server and its tools, AI summaries, the feedback window, CSV import, the local API, calendar and task integrations, cloud sync, companion apps, team reports and the Windows client. A readiness table shows which stage each feature has reached and what is left before the next release. A filterable feature table sits at the top, followed by an architecture diagram, specifications, the data model and a privacy matrix.">
+<meta name="claude:search" content="Technical reference for Tickless, a time tracker for macOS. It lists every feature with its status and plan, and gives the design of each one: capture, storage schema, the MCP server and its tools, AI summaries with Claude, OpenAI or Gemini, the feedback window, timeline zoom and ignored time, CSV import, the local API, calendar and task integrations, cloud sync, companion apps, team reports and the Windows client. A readiness table shows which stage each feature has reached and what is left before the next release. A filterable feature table sits at the top, followed by an architecture diagram, specifications, the data model and a privacy matrix.">
 <style>
 /* Layout idea: a sticky contents rail on the left, one reading column on the right.
    Ink on cool paper. The signal colour marks only what is live or what leaves the machine. */
@@ -157,10 +157,10 @@ svg .small { font-size: 11px; opacity: 0.7; }
     <a href="#filing">Projects and rules</a>
     <a href="#views">Timeline and reports</a>
     <a href="#billing">Billing and export</a>
-    <span class="group">Built, not yet released</span>
     <a href="#mcp">MCP integration</a>
     <a href="#ai">AI summaries</a>
     <a href="#feedback">Send feedback</a>
+    <a href="#new-02">New in 0.2</a>
     <span class="group">Planned</span>
     <a href="#csv-import">CSV import</a>
     <a href="#local-api">Local API and CLI</a>
@@ -180,11 +180,10 @@ svg .small { font-size: 11px; opacity: 0.7; }
   <header>
     <p class="label">Technical reference</p>
     <h1 style="margin-top:10px">How every Tickless feature works.</h1>
-    <p class="lede">Tickless is a time tracker for macOS with no timer. This page covers each feature in the app, the three that are built and waiting for a release, and the ones on the roadmap. It shows how ready each one is, and it has enough detail to build or review them.</p>
-    <div class="meta"><span>Released 0.1.1</span><span>Next 0.2.0</span><span>Schema version 1</span><span>Swift 5.10 package, macOS 14+</span><span>71 tests, 85.3% core coverage</span><span>Updated 21 December 2026</span></div>
+    <p class="lede">Tickless is a time tracker for macOS with no timer. This page covers each feature in the app and the ones on the roadmap. It shows how ready each one is, and it has enough detail to build or review them.</p>
+    <div class="meta"><span>Released 0.2.3</span><span>Schema version 2</span><span>Swift 5.10 package, macOS 14+</span><span>103 tests, 87.3% core coverage</span><span>Checked 22 December 2026</span></div>
     <div class="legend">
       <span class="st shipped">Shipped</span>
-      <span class="st built" id="legend-built">Built, not yet released</span>
       <span class="st">Planned</span>
       <span><span class="tag">Free</span> runs on your computer</span>
       <span><span class="tag pro">Pro</span> needs a server</span>
@@ -204,7 +203,6 @@ svg .small { font-size: 11px; opacity: 0.7; }
       <span class="sep"></span>
       <button class="chip" data-f="status" data-v="all" aria-pressed="true">Any status</button>
       <button class="chip" data-f="status" data-v="shipped" aria-pressed="false">Shipped</button>
-      <button class="chip" data-f="status" data-v="built" aria-pressed="false" id="chip-built">Built</button>
       <button class="chip" data-f="status" data-v="planned" aria-pressed="false">Planned</button>
       <span class="count" id="count" role="status"></span>
     </div>
@@ -219,9 +217,14 @@ svg .small { font-size: 11px; opacity: 0.7; }
           <tr data-plan="free" data-status="shipped"><td><a href="#views">Activities and reports</a></td><td>Time by website, app, window, keyword, hour and weekday.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
           <tr data-plan="free" data-status="shipped"><td><a href="#billing">Time entries and billing</a></td><td>Entries with a billing status, a rate and rounding.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
           <tr data-plan="free" data-status="shipped"><td><a href="#billing">CSV export</a></td><td>Exports activities, entries and reports.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.1</td></tr>
-          <tr data-plan="free" data-status="built"><td><a href="#mcp">MCP server</a></td><td>Lets an AI assistant answer questions about your time.</td><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td class="n">0.2.0</td></tr>
-          <tr data-plan="free" data-status="built"><td><a href="#ai">AI summaries, on device or own key</a></td><td>Writes an account of a day or a week.</td><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td class="n">0.2.0</td></tr>
-          <tr data-plan="free" data-status="built"><td><a href="#feedback">Send feedback</a></td><td>Writes a message and opens it as a GitHub issue you submit yourself.</td><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td class="n">0.2.0</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#mcp">MCP server</a></td><td>Lets an AI assistant answer questions about your time.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.2.0</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#ai">AI summaries, on device or own key</a></td><td>Writes an account of a day or a week.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.2.0</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#feedback">Send feedback</a></td><td>Writes a message and opens it as a GitHub issue you submit yourself.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.2.0</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#new-02">Integrations screen</a></td><td>One screen for the assistant and summary switches.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.2.1</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#new-02">Timeline colours by app</a></td><td>Each app has its own colour on the day.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.2.2</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#new-02">OpenAI and Gemini</a></td><td>Summaries from either provider, and Codex or Gemini CLI as the assistant.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.2.2</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#new-02">Ignore tracked time</a></td><td>Takes a stretch out of every total without deleting it.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.2.3</td></tr>
+          <tr data-plan="free" data-status="shipped"><td><a href="#new-02">Timeline zoom</a></td><td>Zooms the day down to five minute labels.</td><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td class="n">0.2.3</td></tr>
           <tr data-plan="free" data-status="planned"><td><a href="#csv-import">CSV import</a></td><td>Brings history from other trackers.</td><td><span class="tag">Free</span></td><td><span class="st">Planned</span></td><td class="n">0.2</td></tr>
           <tr data-plan="free" data-status="planned"><td><a href="#local-api">Local HTTP API and CLI</a></td><td>Scripts and other apps on the same machine read your time.</td><td><span class="tag">Free</span></td><td><span class="st">Planned</span></td><td class="n">0.3</td></tr>
           <tr data-plan="free" data-status="planned"><td><a href="#calendar">Apple Calendar and Reminders</a></td><td>Meetings beside the timeline. One click makes an entry.</td><td><span class="tag">Free</span></td><td><span class="st">Planned</span></td><td class="n">0.4</td></tr>
@@ -241,12 +244,12 @@ svg .small { font-size: 11px; opacity: 0.7; }
   <section id="readiness">
     <p class="label">Status</p>
     <h2>Readiness</h2>
-    <p>How far each feature has come, as of 21 December 2026. A feature moves through five stages. The table marks each stage as done, partly done or not started.</p>
+    <p>How far each feature has come, checked again on 22 December 2026 against version 0.2.3. A feature moves through five stages. The table marks each stage as done, partly done or not started.</p>
     <div class="spec">
-      <div><b>Released</b><span>7 features, in 0.1.1</span></div>
-      <div><b>Built, on main</b><span>3 features, waiting for 0.2.0</span></div>
+      <div><b>Released</b><span>15 features, in 0.2.3</span></div>
+      <div><b>Built, not released</b><span>None</span></div>
       <div><b>Designed only</b><span>11 features</span></div>
-      <div><b>Next release</b><span>0.2.0, being prepared</span></div>
+      <div><b>Latest release</b><span>0.2.3, 22 December 2026</span></div>
     </div>
 
     <h3>The five stages</h3>
@@ -256,7 +259,7 @@ svg .small { font-size: 11px; opacity: 0.7; }
         <tr><th>Designed</th><td>This page says how it works.</td></tr>
         <tr><th>Built</th><td>The code is on the <code>main</code> branch.</td></tr>
         <tr><th>Tested</th><td>Unit tests cover it, and they pass.</td></tr>
-        <tr><th>Seen working</th><td>Someone ran it in a real build and looked at the result.</td></tr>
+        <tr><th>Seen working</th><td>It was run in a real build and the result was looked at, in the checks listed below.</td></tr>
         <tr><th>Released</th><td>It is in a version people can download.</td></tr>
       </tbody>
     </table></div>
@@ -271,24 +274,29 @@ svg .small { font-size: 11px; opacity: 0.7; }
     <div class="scroll"><table>
       <thead><tr><th>Feature</th><th class="c">Designed</th><th class="c">Built</th><th class="c">Tested</th><th class="c">Seen working</th><th class="c">Released</th><th>What is left</th></tr></thead>
       <tbody>
-        <tr class="band"><th colspan="7">Released, 7 features</th></tr>
+        <tr class="band"><th colspan="7">Released in 0.1, 7 features</th></tr>
         <tr><th><a href="#capture">Automatic capture</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing. The recorder is tested. Reading the front window is not, because it needs a real screen.</td></tr>
-        <tr><th><a href="#capture">Idle, sleep and private windows</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing. Idle and gaps are tested. Private window detection is not.</td></tr>
+        <tr><th><a href="#capture">Idle, sleep and private windows</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing. Idle, gaps, sleep and wake are tested. Private window detection is not.</td></tr>
         <tr><th><a href="#filing">Projects, rules and exclusions</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing.</td></tr>
         <tr><th><a href="#views">Timeline and blocks</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing.</td></tr>
         <tr><th><a href="#views">Activities and reports</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing.</td></tr>
         <tr><th><a href="#billing">Time entries and billing</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing.</td></tr>
         <tr><th><a href="#billing">CSV export</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing.</td></tr>
-        <tr class="band"><th colspan="7">Built and on main, waiting for 0.2.0, 3 features</th></tr>
-        <tr><th><a href="#mcp">MCP server</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Connect it to Claude Desktop or Claude Code on a real install. So far it was only driven by hand over stdio.</td></tr>
-        <tr><th><a href="#ai">AI summaries, on device or own key</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Write one summary with each engine. The table, the request and the reply parser are tested. Neither engine has produced a summary yet.</td></tr>
-        <tr><th><a href="#feedback">Send feedback</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Open the window and send one test issue. Its 10 tests pass. The window was not opened for this page.</td></tr>
+        <tr class="band"><th colspan="7">Released in 0.2.0 to 0.2.3, 8 features</th></tr>
+        <tr><th><a href="#mcp">MCP server</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Connect it to a real assistant and ask one question. In these checks it was driven by hand over stdio.</td></tr>
+        <tr><th><a href="#ai">AI summaries, on device or own key</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Write one summary with each engine. The table, the requests and the reply parsers are tested. No engine was run in these checks.</td></tr>
+        <tr><th><a href="#feedback">Send feedback</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Open the window and send one test issue. It was not opened in these checks.</td></tr>
+        <tr><th><a href="#new-02">Integrations screen</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing. One test keeps its list of abilities in step with the server.</td></tr>
+        <tr><th><a href="#new-02">Timeline colours by app</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing.</td></tr>
+        <tr><th><a href="#new-02">OpenAI and Gemini</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Make one call to each provider, and connect Codex or Gemini CLI once. The request bodies and reply handling are tested.</td></tr>
+        <tr><th><a href="#new-02">Ignore tracked time</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot half"></span><span class="vh">Partly</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Press Ignore and then Restore by hand. The button was seen. It was not pressed.</td></tr>
+        <tr><th><a href="#new-02">Timeline zoom</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot live"></span><span class="vh">Released</span></td><td>Nothing.</td></tr>
         <tr class="band"><th colspan="7">Designed only, 11 features</th></tr>
-        <tr><th><a href="#csv-import">CSV import</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Needs schema version 2 first. About 2 weeks.</td></tr>
+        <tr><th><a href="#csv-import">CSV import</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Needs schema version 3 first. About 2 weeks.</td></tr>
         <tr><th><a href="#local-api">Local HTTP API and CLI</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>About 2 weeks. It can reuse the queries behind the MCP tools.</td></tr>
         <tr><th><a href="#calendar">Apple Calendar and Reminders</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Part of 7 weeks of calendar and task work.</td></tr>
         <tr><th><a href="#calendar">Issue key detection</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Part of the same 7 weeks. No server needed.</td></tr>
-        <tr><th><a href="#sync">Encrypted cloud sync</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Needs schema version 2, accounts and a server. About 6 weeks after that.</td></tr>
+        <tr><th><a href="#sync">Encrypted cloud sync</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Needs schema version 3, accounts and a server. About 6 weeks after that.</td></tr>
         <tr><th><a href="#ai">Hosted AI summaries</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Needs accounts and a server function. The table and the prompt are already built.</td></tr>
         <tr><th><a href="#companion">Web companion</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Needs sync. Part of 9 weeks of companion work.</td></tr>
         <tr><th><a href="#companion">Mobile companion</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Needs sync. Part of the same 9 weeks.</td></tr>
@@ -297,25 +305,26 @@ svg .small { font-size: 11px; opacity: 0.7; }
         <tr><th><a href="#windows">Windows client</a></th><td class="c"><span class="dot full"></span><span class="vh">Done</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td class="c"><span class="dot"></span><span class="vh">Not yet</span></td><td>Starts with a one week spike on sharing the core. About 14 weeks.</td></tr>
       </tbody>
     </table></div>
+    <p>A hollow dot under "Seen working" on a released feature does not mean it is broken. It means these checks did not run it. The owner may have used it.</p>
 
-    <h3>Before 0.2.0 can go out</h3>
-    <p>The three built features travel together in the next release. This is what is done and what is still open.</p>
+    <h3>Checks on 22 December 2026</h3>
+    <p>What was run against 0.2.3, and what is still open.</p>
     <ul class="todo">
-      <li><span class="dot full"></span><span><span class="vh">Done. </span>The MCP server, AI summaries and the feedback window are merged into <code>main</code>.</span></li>
-      <li><span class="dot full"></span><span><span class="vh">Done. </span>All 71 tests pass on the merged code. Core line coverage is 85.3%, above the 75% gate.</span></li>
-      <li><span class="dot full"></span><span><span class="vh">Done. </span>The app bundle builds with <code>tickless-mcp</code> inside, and its ad hoc signature verifies. This was run before the merge.</span></li>
-      <li><span class="dot full"></span><span><span class="vh">Done. </span>The Intel build compiles. This was run before the merge.</span></li>
-      <li><span class="dot half"></span><span><span class="vh">Started. </span>The version is set to 0.2.0 in the build script, the MCP server and the release workflow. That change is in the working folder and is not committed.</span></li>
+      <li><span class="dot full"></span><span><span class="vh">Done. </span>All 103 tests in 26 suites pass. Core line coverage is 87.3%, above the 75% gate.</span></li>
+      <li><span class="dot full"></span><span><span class="vh">Done. </span>A fresh build of the app from <code>main</code> has <code>tickless-mcp</code> inside. Its signature verifies, and both programs report 0.2.3.</span></li>
+      <li><span class="dot full"></span><span><span class="vh">Done. </span>The MCP server answered over stdio against a demo database. It listed the six reading tools, returned a summary of the day, and refused to write while the second switch was off.</span></li>
+      <li><span class="dot full"></span><span><span class="vh">Done. </span>The build photographed all seven of its screens from made-up demo data, in light and in dark, and with the timeline zoomed in. The Ignore buttons, the colours by app, the zoom controls and the four connect choices were all there.</span></li>
+      <li><span class="dot full"></span><span><span class="vh">Done. </span>GitHub has a published release for 0.2.0, 0.2.1, 0.2.2 and 0.2.3, each with a disk image. The release workflow passed for 0.2.3. Its disk image is 2.6 MB.</span></li>
+      <li><span class="dot full"></span><span><span class="vh">Done. </span>The CI workflow last passed in full on 22 December, for commit <code>4ce0911</code>. The two runs after it were cancelled by a newer push before they finished. No test failed in them.</span></li>
+      <li><span class="dot"></span><span><span class="vh">Open. </span>The CI run for the newest commit was still waiting to start when this was checked.</span></li>
       <li><span class="dot"></span><span><span class="vh">Open. </span>Connect the MCP server to a real assistant and ask it one question.</span></li>
-      <li><span class="dot"></span><span><span class="vh">Open. </span>Write one summary with Claude, using the owner's own key.</span></li>
-      <li><span class="dot"></span><span><span class="vh">Open. </span>Write one summary on a Mac with Apple Intelligence.</span></li>
-      <li><span class="dot"></span><span><span class="vh">Open. </span>Look at the screens that were not seen: the AI summaries settings, the “what will be sent” sheet, the feedback window, and Privacy &amp; Settings after the merge.</span></li>
-      <li><span class="dot"></span><span><span class="vh">Open. </span>Build the universal app, Apple silicon and Intel in one, with the helper inside.</span></li>
-      <li><span class="dot"></span><span><span class="vh">Open. </span>Sign with a Developer ID and notarize, with the helper inside the bundle. Without the signing secrets the release is signed ad hoc.</span></li>
-      <li><span class="dot"></span><span><span class="vh">Open. </span>Read the result of the checks GitHub ran on <code>main</code>.</span></li>
-      <li><span class="dot"></span><span><span class="vh">Open. </span>Push the tag <code>v0.2.0</code>. The release workflow then builds the disk image and attaches it.</span></li>
+      <li><span class="dot"></span><span><span class="vh">Open. </span>Write one summary with each engine: on this Mac, Claude, OpenAI and Gemini. Each cloud engine needs the owner's own key.</span></li>
+      <li><span class="dot"></span><span><span class="vh">Open. </span>Open the feedback window and send one test issue.</span></li>
+      <li><span class="dot"></span><span><span class="vh">Open. </span>Press Ignore on a stretch, check the totals, then press Restore.</span></li>
+      <li><span class="dot"></span><span><span class="vh">Open. </span>The disk image is not notarized by Apple, so macOS warns about a copy downloaded in a browser.</span></li>
+      <li><span class="dot"></span><span><span class="vh">Open. </span>The plan document and the website roadmap still use the release numbers from before 0.2.0.</span></li>
     </ul>
-    <p class="note"><b>Release numbers.</b> The plan gave 0.2 to schema version 2 and CSV import, 0.3 to the MCP server and 0.4 to AI summaries. The MCP server and AI summaries were built early, so they go out in 0.2.0. The planned releases keep their order. Their numbers have not been reassigned yet.</p>
+    <p class="note"><b>Release numbers.</b> The plan gave 0.2 to CSV import, 0.3 to the MCP server and 0.4 to AI summaries. The MCP server and AI summaries were built early and went out in 0.2.0. The planned releases keep their order. Their numbers have not been reassigned yet.</p>
   </section>
 
   <section id="architecture">
@@ -374,7 +383,7 @@ svg .small { font-size: 11px; opacity: 0.7; }
         <text x="585" y="273" text-anchor="middle" class="small">JSON-RPC</text>
 
         <rect x="640" y="356" width="236" height="54" rx="8" class="box"/>
-        <text x="758" y="379" text-anchor="middle" font-size="13" font-weight="600">Claude API</text>
+        <text x="758" y="379" text-anchor="middle" font-size="13" font-weight="600">Provider API</text>
         <text x="758" y="396" text-anchor="middle" class="small">api.anthropic.com/v1/messages</text>
         <polyline points="285,312 285,383 638,383" class="flow out" marker-end="url(#ao)"/>
         <text x="300" y="375" class="small">HTTPS, your own key, only when you ask for a summary</text>
@@ -472,7 +481,7 @@ svg .small { font-size: 11px; opacity: 0.7; }
   </section>
 
   <section id="mcp">
-    <div class="head"><h2>MCP integration</h2><span class="tag">Free</span><span class="st built">Built</span><span class="label">On main · goes out in 0.2.0</span></div>
+    <div class="head"><h2>MCP integration</h2><span class="tag">Free</span><span class="st shipped">Shipped</span><span class="label">Since 0.2.0</span></div>
     <p>A Model Context Protocol server that lets an AI assistant read your tracked time and answer questions such as "what did I work on this week?". It runs only when the assistant starts it, and it answers only after you turn it on in Tickless.</p>
     <div class="spec">
       <div><b>Binary</b><span><code>Tickless.app/Contents/MacOS/tickless-mcp</code></span></div>
@@ -511,7 +520,7 @@ svg .small { font-size: 11px; opacity: 0.7; }
     <p>A <code>project</code> argument matches a project's name or its full path, ignoring case and accents. An exact match wins. If several projects match and none is exact, the tool returns an error that lists them.</p>
 
     <h3>Switches</h3>
-    <p>Three settings in Privacy &amp; Settings control the server. They live in the <code>settings</code> table, so the server reads them on every call.</p>
+    <p>Three settings control the server. Since 0.2.1 they are on the Integrations screen. They live in the <code>settings</code> table, so the server reads them on every call.</p>
     <div class="scroll"><table>
       <thead><tr><th>Setting key</th><th>Default</th><th>Effect</th></tr></thead>
       <tbody>
@@ -551,24 +560,24 @@ svg .small { font-size: 11px; opacity: 0.7; }
     </ul>
     <h3>What was checked</h3>
     <ul>
-      <li>27 unit tests cover the protocol, the switches, every tool, date parsing and project lookup.</li>
-      <li>The built program was driven over stdio against a temporary database: off, on, read only, then with writes.</li>
+      <li>28 unit tests cover the protocol, the switches, every tool, date parsing and project lookup.</li>
+      <li>The built program was driven over stdio against a temporary database: off, on, read only, then with writes. On 22 December the 0.2.3 build was driven again, read only.</li>
       <li>The app bundle was built with the server inside, and its code signature verifies.</li>
-      <li>It has not yet been connected to Claude Desktop or Claude Code on a real install.</li>
+      <li>In these checks it has not been connected to a real assistant.</li>
     </ul>
     <p class="note"><b>Privacy.</b> The server itself sends nothing anywhere. The assistant that calls it does send the tool results to its provider. Exclusions apply at capture, so excluded apps and sites are never in the database to begin with.</p>
   </section>
 
   <section id="ai">
-    <div class="head"><h2>AI summaries</h2><span class="tag">Free</span><span class="st built">Built</span><span class="label">On main · goes out in 0.2.0</span></div>
+    <div class="head"><h2>AI summaries</h2><span class="tag">Free</span><span class="st shipped">Shipped</span><span class="label">Since 0.2.0</span></div>
     <p>A short written account of a day or a week, made from tracked time. It is off by default. Nothing is sent until you choose an engine and press the button.</p>
 
     <h3>Engines</h3>
     <div class="scroll"><table>
       <thead><tr><th>Engine</th><th>Plan</th><th>Status</th><th>How it runs</th><th>Leaves the Mac</th></tr></thead>
       <tbody>
-        <tr><th>On this Mac</th><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td>Apple's on-device model through the Foundation Models framework. Needs macOS 26 and Apple Intelligence.</td><td>Nothing</td></tr>
-        <tr><th>Claude, your own key</th><td><span class="tag">Free</span></td><td><span class="st built">Built</span></td><td>The app calls the Claude Messages API directly. The key is stored in the Keychain.</td><td>The day table</td></tr>
+        <tr><th>On this Mac</th><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td>Apple's on-device model through the Foundation Models framework. Needs macOS 26 and Apple Intelligence.</td><td>Nothing</td></tr>
+        <tr><th>Claude, your own key</th><td><span class="tag">Free</span></td><td><span class="st shipped">Shipped</span></td><td>The app calls the Claude Messages API directly. The key is stored in the Keychain.</td><td>The day table</td></tr>
         <tr><th>Hosted by Tickless</th><td><span class="tag pro">Pro</span></td><td><span class="st">Planned</span></td><td>A server function checks the plan, applies a daily limit and calls the API. No key needed.</td><td>The day table</td></tr>
       </tbody>
     </table></div>
@@ -637,14 +646,14 @@ Detail (minutes | project | app | what)
     <ul>
       <li>Unit tests cover the table, the request body, the headers and the reply parser.</li>
       <li>The Reports card and the Settings switches were seen running in a debug build.</li>
-      <li>A live call to the Claude API has not been made. It needs a key, and only the owner should enter one.</li>
+      <li>In these checks no live call was made to Claude, OpenAI or Gemini. Each needs a key, and only the owner should enter one.</li>
       <li>The on-device engine compiles against the macOS 26 SDK. It has not been run on a Mac with Apple Intelligence.</li>
     </ul>
     <p class="note"><b>Privacy.</b> With every engine off, the app makes no network request. The on-device engine sends nothing. The Claude engine sends one table per press of the button, and you can read it first.</p>
   </section>
 
   <section id="feedback">
-    <div class="head"><h2>Send feedback</h2><span class="tag">Free</span><span class="st built">Built</span><span class="label">On main · goes out in 0.2.0</span></div>
+    <div class="head"><h2>Send feedback</h2><span class="tag">Free</span><span class="st shipped">Shipped</span><span class="label">Since 0.2.0</span></div>
     <p>A window for writing to the developer about a problem or an idea. Tickless sends nothing itself. It fills in a new GitHub issue in your browser, or copies the text, and you decide whether to submit it.</p>
     <div class="spec">
       <div><b>Opens from</b><span>The Help menu, the menu bar window, and Privacy &amp; Settings</span></div>
@@ -713,6 +722,78 @@ Detail (minutes | project | app | what)
       <li>This section was written from the code. The window was not opened while writing it.</li>
     </ul>
     <p class="note"><b>Privacy.</b> The app opens no network connection for feedback. Your browser sends the issue, and only when you submit it. An issue on GitHub is public, so read the text before you send it.</p>
+  </section>
+
+  <section id="new-02">
+    <div class="head"><h2>New in 0.2</h2><span class="tag">Free</span><span class="st shipped">Shipped</span><span class="label">0.2.1 to 0.2.3</span></div>
+    <p>Five features and one fix went out after 0.2.0. All of them run on the Mac.</p>
+
+    <h3>Integrations screen, 0.2.1</h3>
+    <ul>
+      <li>The MCP server and AI summaries moved out of Privacy &amp; Settings into their own screen under Set up.</li>
+      <li>Each has a card with its state, its switches and what it needs to work.</li>
+      <li>A last card says what leaves the Mac with the current switches.</li>
+      <li>Privacy &amp; Settings keeps a short block with both states and a button to the new screen.</li>
+    </ul>
+
+    <h3>OpenAI and Gemini, 0.2.2</h3>
+    <p>The assistant side now has four connect choices. Each shows its own snippet with a Copy button.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Assistant</th><th>What to paste</th></tr></thead>
+      <tbody>
+        <tr><th>Claude Code</th><td class="n">claude mcp add tickless -- &lt;path&gt;</td></tr>
+        <tr><th>Claude Desktop</th><td>A block for <code>claude_desktop_config.json</code></td></tr>
+        <tr><th>Codex</th><td class="n">codex mcp add tickless -- &lt;path&gt;</td></tr>
+        <tr><th>Gemini CLI</th><td class="n">gemini mcp add -s user tickless &lt;path&gt;</td></tr>
+      </tbody>
+    </table></div>
+    <p>The summary side can use Claude, OpenAI or Gemini with your own key. Each provider has its own model choice and its own key in the keychain.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Provider</th><th>Call</th><th>Model setting</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><th>Claude</th><td class="n">api.anthropic.com/v1/messages</td><td><code>ai.model</code></td><td>Described under AI summaries.</td></tr>
+        <tr><th>OpenAI</th><td class="n">api.openai.com/v1/responses</td><td><code>ai.openaiModel</code></td><td>The request asks for the response not to be stored.</td></tr>
+        <tr><th>Gemini</th><td class="n">generativelanguage.googleapis.com, generateContent</td><td><code>ai.geminiModel</code></td><td>This call keeps nothing between requests.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Timeline colours by app, 0.2.2</h3>
+    <ul>
+      <li>Each app has its own colour on the activity lane, so unfiled time is no longer one grey band.</li>
+      <li>An app asks for the same colour every day. Two apps that want the same colour on one day are kept apart.</li>
+      <li>With more than eight apps on a day, the smallest are drawn neutral.</li>
+      <li>A switch under the bar colours the day by project instead.</li>
+    </ul>
+
+    <h3>Ignore tracked time, 0.2.3</h3>
+    <ul>
+      <li>Each stretch under "Tracked automatically" has an Ignore button.</li>
+      <li>Ignored time leaves the day, its totals and legend, Activities, Reports, AI summaries and what assistants can read.</li>
+      <li>Nothing is deleted. The day shows how much was ignored, with a Restore link.</li>
+      <li>It is stored in a new column, <code>activities.ignored</code>. That change is schema version 2.</li>
+      <li>If the row being recorded is ignored, the recorder starts a new row, so later work still counts.</li>
+    </ul>
+
+    <h3>Timeline zoom, 0.2.3</h3>
+    <ul>
+      <li>The day zooms with a pinch, with the buttons, or with Command plus and minus.</li>
+      <li>A sideways swipe moves along the day. Fit goes back to the whole day.</li>
+      <li>Closer in, the labels count every five minutes.</li>
+    </ul>
+
+    <h3>Tracking after wake, 0.2.3</h3>
+    <ul>
+      <li>Tickless could stay on "Asleep" after the Mac woke. Each tick now reads the lock state itself.</li>
+      <li>A browser read times out after 3 seconds, and a hanging capture no longer stops the count.</li>
+      <li>With Tickless itself in front, it reads its own window title directly.</li>
+    </ul>
+
+    <h3>What was checked</h3>
+    <ul>
+      <li>Unit tests cover the colours, the zoom arithmetic, ignoring, sleep and wake, and the request and reply handling for OpenAI and Gemini.</li>
+      <li>The Integrations screen, the colours, the zoomed timeline and the Ignore buttons were seen in a 0.2.3 build with demo data.</li>
+      <li>Ignore was not pressed, and no call was made to OpenAI or Gemini.</li>
+    </ul>
   </section>
 
   <section id="csv-import">
@@ -794,7 +875,7 @@ tickless entry add --project "Client A" --start 14:00 --end 15:00 --title "Call"
   </section>
 
   <section id="sync">
-    <div class="head"><h2>Cloud sync</h2><span class="tag pro">Pro</span><span class="st">Planned</span><span class="label">v1.0 · 6 weeks after schema 2</span></div>
+    <div class="head"><h2>Cloud sync</h2><span class="tag pro">Pro</span><span class="st">Planned</span><span class="label">v1.0 · 6 weeks after schema 3</span></div>
     <p>The same projects, rules, activities and entries on every device. Records are sealed on the device, so the server stores them without being able to read them.</p>
     <h3>Keys</h3>
     <div class="scroll"><table>
@@ -895,13 +976,13 @@ ws_periods(id, workspace_id, account_id, from_date, to_date, status, approved_by
   <section id="data">
     <p class="label">Reference</p>
     <h2>Data model</h2>
-    <h3>Schema version 1, in the app today</h3>
+    <h3>Schema version 2, in the app today</h3>
     <div class="scroll"><table>
       <thead><tr><th>Table</th><th>Columns</th><th>Notes</th></tr></thead>
       <tbody>
         <tr><th><code>projects</code></th><td class="n">id, parent_id, name, color, productivity, hourly_rate, sort</td><td>Deleting a parent deletes its children.</td></tr>
         <tr><th><code>rules</code></th><td class="n">id, project_id, field, keyword, sort</td><td>Deleted with their project.</td></tr>
-        <tr><th><code>activities</code></th><td class="n">id, start, end, bundle_id, app, title, url, path, project_id, manual</td><td>Indexed on start and on end. Times are Unix seconds.</td></tr>
+        <tr><th><code>activities</code></th><td class="n">id, start, end, bundle_id, app, title, url, path, project_id, manual, ignored</td><td>Indexed on start and on end. Times are Unix seconds. <code>ignored</code> came with version 2, in 0.2.3.</td></tr>
         <tr><th><code>entries</code></th><td class="n">id, start, end, project_id, title, notes, billing</td><td>Indexed on start.</td></tr>
         <tr><th><code>exclusions</code></th><td class="n">id, kind, value</td><td>Kind is app, domain or keyword.</td></tr>
         <tr><th><code>settings</code></th><td class="n">key, value</td><td>Text key and text value.</td></tr>
@@ -916,12 +997,13 @@ ws_periods(id, workspace_id, account_id, from_date, to_date, status, approved_by
         <tr><th><code>paused</code>, <code>idleMinutes</code>, <code>countMedia</code>, <code>openAtLogin</code></th><td class="n">0.1</td><td>Tracking settings</td></tr>
         <tr><th><code>mcp.enabled</code>, <code>mcp.allowWrites</code>, <code>mcp.hideDetails</code></th><td class="n">0.2.0</td><td>The MCP server's switches</td></tr>
         <tr><th><code>ai.engine</code>, <code>ai.model</code></th><td class="n">0.2.0</td><td>The summary engine and the Claude model</td></tr>
+        <tr><th><code>ai.openaiModel</code>, <code>ai.geminiModel</code></th><td class="n">0.2.2</td><td>The OpenAI model and the Gemini model</td></tr>
         <tr><th><code>summary.&lt;from&gt;.&lt;to&gt;</code></th><td class="n">0.2.0</td><td>A cached summary</td></tr>
         <tr><th><code>opened.&lt;screen&gt;</code></th><td class="n">0.2.0</td><td>How many times a screen was opened. Read only into a feedback report.</td></tr>
       </tbody>
     </table></div>
 
-    <h3>Schema version 2, planned for v0.2</h3>
+    <h3>Schema version 3, planned</h3>
     <p>Added to <code>projects</code>, <code>rules</code>, <code>activities</code>, <code>entries</code> and <code>exclusions</code>, months before sync, so later features can assume stable identifiers.</p>
     <div class="scroll"><table>
       <thead><tr><th>Column</th><th>Type</th><th>Purpose</th></tr></thead>
@@ -945,7 +1027,7 @@ ws_periods(id, workspace_id, account_id, from_date, to_date, status, approved_by
         <tr><th>Tracking, rules, reports, export</th><td>On</td><td>Nothing</td><td class="dim">Nowhere</td></tr>
         <tr><th>MCP server</th><td>Off</td><td>The results of the tools an assistant calls</td><td>That assistant's provider</td></tr>
         <tr><th>AI summary, on this Mac</th><td>Off</td><td>Nothing</td><td class="dim">Nowhere</td></tr>
-        <tr><th>AI summary, your own key</th><td>Off</td><td>One day table per press</td><td>The Claude API</td></tr>
+        <tr><th>AI summary, your own key</th><td>Off</td><td>One day table per press</td><td>The API of the provider you chose: Claude, OpenAI or Gemini</td></tr>
         <tr><th>Send feedback</th><td>Only when you submit</td><td>Your message and, if you leave them in, the counts and settings shown in the window. Your browser sends it, not the app.</td><td>A public GitHub issue</td></tr>
         <tr><th>CSV import, local API, CLI</th><td class="dim">Planned</td><td>Nothing</td><td class="dim">Nowhere</td></tr>
         <tr><th>Calendar, Reminders, issue keys</th><td class="dim">Planned</td><td>Nothing</td><td class="dim">Nowhere</td></tr>
@@ -960,13 +1042,16 @@ ws_periods(id, workspace_id, account_id, from_date, to_date, status, approved_by
   <section id="releases">
     <p class="label">Reference</p>
     <h2>Releases</h2>
-    <p>0.1 is out. 0.2.0 is being prepared and carries the three built features. Every later row is a plan. The plans assume one developer working full time.</p>
+    <p>0.1 and 0.2.0 to 0.2.3 are out. Every later row is a plan. The plans assume one developer working full time.</p>
     <div class="scroll"><table>
       <thead><tr><th>Release</th><th>Target</th><th>Contents</th><th>Plan</th></tr></thead>
       <tbody>
         <tr><th class="n">0.1</th><td>December 2026</td><td>The Mac app: capture, rules, timeline, reports, billing, export</td><td><span class="tag">Free</span></td></tr>
-        <tr><th class="n">0.2.0</th><td>Being prepared</td><td>MCP server, AI summaries on device or with your own key, Send feedback</td><td><span class="tag">Free</span></td></tr>
-        <tr><th class="n">0.2</th><td>January 2027</td><td>Schema version 2, CSV import</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">0.2.0</th><td>Out, 21 December 2026</td><td>MCP server, AI summaries on device or with your own key, Send feedback</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">0.2.1</th><td>Out, 21 December 2026</td><td>Integrations screen</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">0.2.2</th><td>Out, 21 December 2026</td><td>Timeline colours by app, OpenAI and Gemini, Codex and Gemini CLI</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">0.2.3</th><td>Out, 22 December 2026</td><td>Ignore, timeline zoom, tracking after wake</td><td><span class="tag">Free</span></td></tr>
+        <tr><th class="n">0.2</th><td>January 2027</td><td>Schema version 3, CSV import</td><td><span class="tag">Free</span></td></tr>
         <tr><th class="n">0.3</th><td>February 2027</td><td>Local API, command line tool</td><td><span class="tag">Free</span></td></tr>
         <tr><th class="n">0.4</th><td>March 2027</td><td>Calendar and Reminders, issue keys</td><td><span class="tag">Free</span></td></tr>
         <tr><th class="n">1.0</th><td>June 2027</td><td>Accounts, billing, encrypted sync, hosted AI summaries</td><td><span class="tag pro">Pro</span></td></tr>
@@ -976,7 +1061,7 @@ ws_periods(id, workspace_id, account_id, from_date, to_date, status, approved_by
         <tr><th class="n">2.0</th><td>March 2028</td><td>Windows client</td><td><span class="tag">Free</span></td></tr>
       </tbody>
     </table></div>
-    <p>The rows for 0.2, 0.3 and 0.4 still carry the numbers from the plan. They need new numbers now that 0.2.0 is taken.</p>
+    <p>The rows for 0.2, 0.3 and 0.4 still carry the numbers from the plan. They need new numbers, because the real version is already 0.2.3.</p>
   </section>
 </main>
 </div>
