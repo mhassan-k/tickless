@@ -3,7 +3,7 @@ import SwiftUI
 import TicklessCore
 
 enum Pane: String, CaseIterable, Identifiable {
-    case day, activities, reports, billing, projects, integrations, settings
+    case day, activities, reports, billing, ask, projects, integrations, settings
     var id: String { rawValue }
 
     var label: String {
@@ -12,6 +12,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .activities: return "Activities"
         case .reports: return "Reports"
         case .billing: return "Time Entries"
+        case .ask: return "Ask"
         case .projects: return "Projects & Rules"
         case .integrations: return "Integrations"
         case .settings: return "Privacy & Settings"
@@ -24,6 +25,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .activities: return "list.bullet.rectangle"
         case .reports: return "chart.bar"
         case .billing: return "clock.badge.checkmark"
+        case .ask: return "bubble.left.and.text.bubble.right"
         case .projects: return "folder"
         case .integrations: return "point.3.connected.trianglepath.dotted"
         case .settings: return "hand.raised"
@@ -48,6 +50,7 @@ struct RootView: View {
                 case .activities: ActivitiesView()
                 case .reports: ReportsView()
                 case .billing: BillingView()
+                case .ask: AskView()
                 case .projects: ProjectsView()
                 case .integrations: IntegrationsView()
                 case .settings: SettingsView()
@@ -73,7 +76,7 @@ struct RootView: View {
     }
 }
 
-/// The wordmark, the seven screens, and what the tracker is doing right now.
+/// The wordmark, the eight screens, and what the tracker is doing right now.
 private struct Sidebar: View {
     @Environment(AppModel.self) private var model
 
@@ -84,7 +87,7 @@ private struct Sidebar: View {
                 .padding(.top, 46)
                 .padding(.bottom, 22)
             VStack(spacing: 2) {
-                ForEach([Pane.day, .activities, .reports, .billing]) { item($0) }
+                ForEach([Pane.day, .activities, .reports, .billing, .ask]) { item($0) }
             }
             SectionLabel("Set up")
                 .padding(.horizontal, 10)

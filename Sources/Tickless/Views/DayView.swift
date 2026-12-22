@@ -122,6 +122,9 @@ struct DayView: View {
                 .card(padding: 16)
                 // The hover card hangs below the strip, over the rows that follow.
                 .zIndex(1)
+                if model.summariesReady && (!activities.isEmpty || !entries.isEmpty) {
+                    DayRecap(from: from, to: to).id(from)
+                }
                 blocksSection
                 entriesSection
             }
@@ -384,6 +387,70 @@ struct DayView: View {
                     }
                 }
                 .card()
+            }
+        }
+    }
+}
+
+/// A few lines on the day, for a standup note, written by the chosen AI provider on request.
+private struct DayRecap: View {
+    @Environment(AppModel.self) private var model
+    let from: Double
+    let to: Double
+    @State private var recap: StoredSummary?
+    @State private var failure: String?
+    @State private var writing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                SectionLabel("Recap")
+                Spacer(minLength: 12)
+                if let recap {
+                    Button("Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(recap.text, forType: .string)
+                    }
+                    .buttonStyle(.brandSecondary)
+                }
+                Button(recap == nil ? "Recap this day" : "Write again", action: write)
+                    .buttonStyle(recap == nil ? .brandPrimary : .brandSecondary)
+                    .disabled(writing)
+            }
+            if writing {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Writing…").foregroundStyle(Brand.muted)
+                }
+            } else if let failure {
+                Text(failure).foregroundStyle(Brand.ink).textSelection(.enabled)
+            } else if let recap {
+                Text(recap.text)
+                    .foregroundStyle(Brand.ink)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: 720, alignment: .leading)
+            } else {
+                Text(model.aiEngine == .device
+                     ? "A short account of this day for a standup note, written on this Mac."
+                     : "A short account of this day for a standup note, written by \(model.aiEngine.provider) with your key when you press the button.")
+                    .foregroundStyle(Brand.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 16)
+        .task { recap = model.store.summary(from: from, to: to) }
+    }
+
+    private func write() {
+        writing = true
+        failure = nil
+        Task {
+            let result = await model.summarize(from: from, to: to)
+            writing = false
+            switch result {
+            case .success(let written): recap = written
+            case .failure(let reason): failure = reason.message
             }
         }
     }

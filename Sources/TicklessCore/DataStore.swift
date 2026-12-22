@@ -304,6 +304,22 @@ public final class DataStore {
         }
     }
 
+    /// The recorded activities with these ids, oldest first. Ids that do not exist are skipped.
+    public func activities(ids: [Int64]) -> [Activity] {
+        read([]) {
+            try ids.flatMap { id in
+                try db.query(
+                    "SELECT id, start, end, bundle_id, app, title, url, path, project_id, manual FROM activities WHERE id=?",
+                    [id]
+                ) {
+                    Activity(id: $0.int(0), start: $0.double(1), end: $0.double(2), bundleID: $0.text(3), app: $0.text(4),
+                             title: $0.text(5), url: $0.text(6), path: $0.text(7), projectID: $0.optInt(8),
+                             manual: $0.int(9) != 0)
+                }
+            }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+        }
+    }
+
     /// The ids among `ids` that belong to a recorded activity.
     public func existingActivityIDs(_ ids: [Int64]) -> [Int64] {
         read([]) {

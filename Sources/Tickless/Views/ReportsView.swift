@@ -48,7 +48,7 @@ struct ReportsView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 24) {
                             tiles.id("top")
-                            if model.aiEngine != .off { summaryCard }
+                            if model.summariesOn && model.aiEngine != .off { summaryCard } else if model.askReady { askRow }
                             if report.days.count > 1 { chart }
                             PatternSection(pattern: pattern, series: series, dayCount: report.days.count)
                                 .id("patterns")
@@ -118,16 +118,49 @@ struct ReportsView: View {
                     }
                     .buttonStyle(.borderless)
                     .font(.caption)
+                    Spacer(minLength: 12)
+                    if model.askReady { askButton }
                 }
             } else {
                 Text(model.aiEngine == .device
                      ? "A short account of this period, written on this Mac. Nothing is sent anywhere."
                      : "A short account of this period, written by \(model.aiEngine.provider) with your own key. Only the table you can preview is sent.")
                     .foregroundStyle(Brand.muted)
+                if model.askReady {
+                    HStack {
+                        Spacer()
+                        askButton
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 18)
+    }
+
+    /// With summaries off, Ask still has a way in from here.
+    private var askRow: some View {
+        HStack {
+            Text("Questions about this period go to Ask Tickless.").foregroundStyle(Brand.muted)
+            Spacer()
+            askButton
+        }
+        .card(padding: 14)
+    }
+
+    /// Opens Ask with a question about this period ready to send or edit.
+    private var askButton: some View {
+        Button(range.preset == .today ? "Ask about today" : "Ask about this period") {
+            let (from, to) = range.bounds
+            let first = Date(timeIntervalSince1970: from)
+            let last = Date(timeIntervalSince1970: max(from, to - 1))
+            let style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+            let period = Calendar.current.isDate(first, inSameDayAs: last)
+                ? first.formatted(style) : first.formatted(style) + " to " + last.formatted(style)
+            model.ask.draft = "What stands out about my time from \(period)?"
+            model.pane = .ask
+        }
+        .buttonStyle(.brandPrimary)
     }
 
     private func summaryCredit(_ summary: StoredSummary) -> String {

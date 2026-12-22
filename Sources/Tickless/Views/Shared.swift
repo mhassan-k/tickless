@@ -248,8 +248,28 @@ struct EntryEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State var draft: EntryDraft
+    @State private var drafting = false
+    @State private var notesFailure: String?
 
     private var valid: Bool { draft.end > draft.start }
+
+    /// Writes notes from what was on screen while the entry ran. Notes already typed are kept above.
+    private func draftNotes() {
+        drafting = true
+        notesFailure = nil
+        let from = draft.start.timeIntervalSince1970, to = draft.end.timeIntervalSince1970
+        Task {
+            let result = await model.draftNotes(from: from, to: to)
+            drafting = false
+            switch result {
+            case .success(let text):
+                let kept = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+                draft.notes = kept.isEmpty ? text : kept + "\n\n" + text
+            case .failure(let failure):
+                notesFailure = failure.message
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -269,6 +289,21 @@ struct EntryEditor: View {
                     ForEach(BillingStatus.allCases) { Text($0.label).tag($0) }
                 }
                 TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(2...4)
+                if model.summariesReady {
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            if drafting { ProgressView().controlSize(.small) }
+                            Button(drafting ? "Drafting…" : "Draft notes", action: draftNotes)
+                                .buttonStyle(.brandSecondary)
+                                .disabled(drafting || !valid)
+                        }
+                    } label: {
+                        Text(notesFailure ?? "From the activity recorded during this entry.")
+                            .font(.caption)
+                            .foregroundStyle(notesFailure == nil ? Brand.muted : Brand.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)

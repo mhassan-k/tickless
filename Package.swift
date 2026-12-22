@@ -20,10 +20,11 @@ let package = Package(
             name: "tickless-mcp",
             dependencies: ["TicklessCore", "TicklessMCP"]
         ),
-        // The macOS app: capture (Accessibility, AppleScript, idle) and SwiftUI views.
+        // The macOS app: capture (Accessibility, AppleScript, idle) and SwiftUI views. It uses the
+        // MCP tools too, for Ask Tickless.
         .executableTarget(
             name: "Tickless",
-            dependencies: ["TicklessCore"]
+            dependencies: ["TicklessCore", "TicklessMCP"]
         ),
         .testTarget(
             name: "TicklessCoreTests",

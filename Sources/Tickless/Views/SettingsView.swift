@@ -103,11 +103,17 @@ struct SettingsView: View {
             }
 
             Section {
-                LabeledContent("AI assistants") {
-                    StateLabel(on: model.mcpEnabled, text: model.mcpEnabled ? "On" : "Off")
+                LabeledContent("AI provider") {
+                    StateLabel(on: model.providerReady, text: model.aiEngine == .off ? "Not chosen" : model.aiEngine.label)
                 }
                 LabeledContent("AI summaries") {
-                    StateLabel(on: model.aiEngine != .off, text: model.aiEngine == .off ? "Off" : model.aiEngine.label)
+                    StateLabel(on: model.summariesReady, text: model.summariesReady ? "On" : "Off")
+                }
+                LabeledContent("Ask Tickless") {
+                    StateLabel(on: model.askReady, text: model.askReady ? "On" : "Off")
+                }
+                LabeledContent("Outside assistants") {
+                    StateLabel(on: model.mcpEnabled, text: model.mcpEnabled ? "On" : "Off")
                 }
                 HStack {
                     Spacer()
@@ -117,7 +123,7 @@ struct SettingsView: View {
             } header: {
                 Text("AI features")
             } footer: {
-                Text("Both are off until you switch them on. Their switches, and what each one sends off this Mac, are on the Integrations screen.")
+                Text("All are off until you switch them on. Their switches, and what each one sends off this Mac, are on the Integrations screen.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -156,7 +162,7 @@ struct SettingsView: View {
                         .buttonStyle(.brandSecondary)
                 }
                 Text(model.aiEngine.isCloud
-                     ? "Everything stays in this one file on your Mac. The only network request Tickless makes is the summary you ask \(model.aiEngine.provider) for."
+                     ? "Everything stays in this one file on your Mac. The only network requests Tickless makes are the summaries and questions you send \(model.aiEngine.provider)."
                      : "Everything stays in this one file on your Mac. Tickless makes no network connections.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

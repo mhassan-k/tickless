@@ -43,6 +43,15 @@ final class AppModel {
     /// The chosen model id and whether a key is saved, per provider, keyed by the engine's raw value.
     private(set) var aiModels: [String: String] = [:]
     private(set) var aiKeysSaved: Set<String> = []
+    /// What the last check of each provider's key found, keyed by the engine's raw value. Not stored.
+    private(set) var aiKeyStatus: [String: KeyStatus] = [:]
+    /// Which uses the chosen provider is switched on for.
+    private(set) var summariesOn = true
+    private(set) var askOn = false
+    private(set) var askAllowWrites = false
+    private(set) var askHideDetails = false
+    /// The Ask screen's conversation. It lives here so it survives a trip to another screen.
+    @ObservationIgnored private(set) var ask: AskSession!
     var errorMessage: String?
     /// The screen shown in the main window.
     var pane: Pane = .day
@@ -78,7 +87,12 @@ final class AppModel {
             aiModels[engine.rawValue] = engine.model(store.setting(engine.modelSetting))
             if let account = Keychain.account(for: engine), Keychain.exists(account) { aiKeysSaved.insert(engine.rawValue) }
         }
+        summariesOn = store.setting(SummarySettings.summaries) != "0"
+        askOn = store.setting(SummarySettings.ask) == "1"
+        askAllowWrites = store.setting(SummarySettings.askAllowWrites) == "1"
+        askHideDetails = store.setting(SummarySettings.askHideDetails) == "1"
         reloadCaches()
+        ask = AskSession(model: self)
 
         let recorder = ActivityRecorder(store: store, engine: RulesEngine(rules: rules))
         tracker = Tracker(recorder: recorder)
@@ -224,9 +238,60 @@ final class AppModel {
         aiKeysSaved.contains(engine.rawValue)
     }
 
-    /// Whether summaries can be written right now: an engine is chosen, and has its key if it needs one.
-    var summariesReady: Bool {
+    /// Whether the chosen provider can be used at all: it is chosen, and has its key if it needs one.
+    var providerReady: Bool {
         aiEngine == .device || (aiEngine.isCloud && hasAIKey(for: aiEngine))
+    }
+
+    /// Whether summaries can be written right now.
+    var summariesReady: Bool { summariesOn && providerReady }
+
+    /// Whether the Ask screen can answer right now. The model on this Mac does not run it.
+    var askReady: Bool { askOn && aiEngine.isCloud && hasAIKey(for: aiEngine) }
+
+    func setSummariesOn(_ value: Bool) {
+        summariesOn = value
+        store.setSetting(SummarySettings.summaries, value ? "1" : "0")
+    }
+
+    func setAskOn(_ value: Bool) {
+        askOn = value
+        store.setSetting(SummarySettings.ask, value ? "1" : "0")
+    }
+
+    func setAskAllowWrites(_ value: Bool) {
+        askAllowWrites = value
+        store.setSetting(SummarySettings.askAllowWrites, value ? "1" : "0")
+    }
+
+    func setAskHideDetails(_ value: Bool) {
+        askHideDetails = value
+        store.setSetting(SummarySettings.askHideDetails, value ? "1" : "0")
+    }
+
+    func keyStatus(for engine: SummaryEngineKind) -> KeyStatus? {
+        aiKeyStatus[engine.rawValue]
+    }
+
+    /// Checks a new key with the provider and keeps it only if the provider accepts it.
+    func saveCheckedAIKey(_ value: String, for engine: SummaryEngineKind) async {
+        let key = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty, engine.isCloud else { return }
+        aiKeyStatus[engine.rawValue] = .checking
+        if let failure = await Summarizer.check(engine, key: key) {
+            aiKeyStatus[engine.rawValue] = .rejected(failure.message)
+            return
+        }
+        setAIKey(key, for: engine)
+        aiKeyStatus[engine.rawValue] = hasAIKey(for: engine) ? .connected(Date()) : nil
+    }
+
+    /// Checks the key already saved for a provider.
+    func recheckAIKey(for engine: SummaryEngineKind) async {
+        guard let key = Summarizer.savedKey(engine) else { return }
+        aiKeyStatus[engine.rawValue] = .checking
+        let failure = await Summarizer.check(engine, key: key)
+        aiKeyStatus[engine.rawValue] = failure.map { .rejected($0.message) } ?? .connected(Date())
     }
 
     /// Stores a provider's key in the keychain. An empty key removes it.
@@ -239,6 +304,7 @@ final class AppModel {
             errorMessage = "macOS did not let Tickless save the key to your keychain."
         }
         if Keychain.exists(account) { aiKeysSaved.insert(engine.rawValue) } else { aiKeysSaved.remove(engine.rawValue) }
+        if key.isEmpty { aiKeyStatus[engine.rawValue] = nil }
     }
 
     /// The table an engine would be given for a period.
@@ -264,6 +330,17 @@ final class AppModel {
         case .failure(let failure):
             return .failure(failure)
         }
+    }
+
+    /// Drafts the notes of a time entry from the activity recorded while it ran.
+    func draftNotes(from: Double, to: Double) async -> Result<String, SummaryFailure> {
+        let input = SummaryInput.build(activities: store.activities(from: from, to: to), entries: [], tree: tree,
+                                       from: from, to: to, limit: Summarizer.rowLimit(aiEngine))
+        guard !input.isEmpty else {
+            return .failure(SummaryFailure("No activity was recorded during this entry, so there is nothing to draft from."))
+        }
+        return await Summarizer.run(engine: aiEngine, model: aiModel(for: aiEngine), table: input.text,
+                                    instructions: SummaryPrompt.notes)
     }
 
     // MARK: - Open at login
@@ -484,6 +561,13 @@ struct RuleDraft: Identifiable {
     var projectID: Int64?
     var field: RuleField
     var keyword: String
+}
+
+/// What checking a provider's key found.
+enum KeyStatus: Equatable {
+    case checking
+    case connected(Date)
+    case rejected(String)
 }
 
 struct BrowserStatus: Identifiable, Equatable {

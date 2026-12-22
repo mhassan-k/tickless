@@ -91,25 +91,26 @@ enum Summarizer {
     }
 
     /// `model` is the provider's model id; the engines on this Mac ignore it.
-    static func run(engine: SummaryEngineKind, model: String, table: String) async -> Result<String, SummaryFailure> {
+    static func run(engine: SummaryEngineKind, model: String, table: String,
+                    instructions: String = SummaryPrompt.instructions) async -> Result<String, SummaryFailure> {
         switch engine {
         case .off:
-            return .failure(SummaryFailure("AI summaries are turned off. Choose an engine in Integrations."))
+            return .failure(SummaryFailure("No AI provider is chosen. Choose one in Integrations."))
         case .device:
-            return await onDevice(table)
+            return await onDevice(table, instructions: instructions)
         case .claude, .openai, .gemini:
-            return await cloud(engine, model: model, table: table)
+            return await cloud(engine, model: model, table: table, instructions: instructions)
         }
     }
 
     // MARK: - On this Mac
 
-    private static func onDevice(_ table: String) async -> Result<String, SummaryFailure> {
+    private static func onDevice(_ table: String, instructions: String) async -> Result<String, SummaryFailure> {
         if case .unavailable(let reason) = deviceStatus { return .failure(SummaryFailure(reason)) }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             do {
-                let session = LanguageModelSession(instructions: SummaryPrompt.instructions)
+                let session = LanguageModelSession(instructions: instructions)
                 let reply = try await session.respond(to: table)
                 let text = reply.content.trimmingCharacters(in: .whitespacesAndNewlines)
                 return text.isEmpty
@@ -145,7 +146,8 @@ enum Summarizer {
     }()
 
     /// The one request a summary makes: the instructions and the table, to the chosen provider.
-    private static func request(_ engine: SummaryEngineKind, model: String, key: String, table: String) -> URLRequest? {
+    private static func request(_ engine: SummaryEngineKind, model: String, key: String, table: String,
+                                instructions: String) -> URLRequest? {
         var request: URLRequest
         switch engine {
         case .off, .device:
@@ -155,17 +157,17 @@ enum Summarizer {
             request = URLRequest(url: ClaudeMessages.endpoint)
             for (field, value) in ClaudeMessages.headers(model: claude) { request.setValue(value, forHTTPHeaderField: field) }
             request.setValue(key, forHTTPHeaderField: "x-api-key")
-            request.httpBody = ClaudeMessages.requestBody(model: claude, instructions: SummaryPrompt.instructions, table: table)
+            request.httpBody = ClaudeMessages.requestBody(model: claude, instructions: instructions, table: table)
         case .openai:
             request = URLRequest(url: OpenAIResponses.endpoint)
             for (field, value) in OpenAIResponses.headers { request.setValue(value, forHTTPHeaderField: field) }
             request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
-            request.httpBody = OpenAIResponses.requestBody(model: model, instructions: SummaryPrompt.instructions, table: table)
+            request.httpBody = OpenAIResponses.requestBody(model: model, instructions: instructions, table: table)
         case .gemini:
             request = URLRequest(url: GeminiGenerate.endpoint(model: model))
             for (field, value) in GeminiGenerate.headers { request.setValue(value, forHTTPHeaderField: field) }
             request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
-            request.httpBody = GeminiGenerate.requestBody(instructions: SummaryPrompt.instructions, table: table)
+            request.httpBody = GeminiGenerate.requestBody(instructions: instructions, table: table)
         }
         request.httpMethod = "POST"
         return request
@@ -179,24 +181,46 @@ enum Summarizer {
         }
     }
 
-    private static func cloud(_ engine: SummaryEngineKind, model: String, table: String) async -> Result<String, SummaryFailure> {
+    private static func cloud(_ engine: SummaryEngineKind, model: String, table: String,
+                              instructions: String) async -> Result<String, SummaryFailure> {
         let provider = engine.provider
-        guard let account = Keychain.account(for: engine), let key = Keychain.read(account), !key.isEmpty else {
+        guard let key = savedKey(engine) else {
             return .failure(SummaryFailure("Add your \(provider) API key in Integrations first."))
         }
-        guard let request = request(engine, model: model, key: key, table: table) else {
+        guard let request = request(engine, model: model, key: key, table: table, instructions: instructions) else {
             return .failure(SummaryFailure("\(provider) does not know that model. Pick another one in Integrations."))
         }
+        switch await send(request, provider: provider) {
+        case .success(let (status, data)): return parse(engine, status: status, data: data)
+        case .failure(let failure): return .failure(failure)
+        }
+    }
+
+    static func savedKey(_ engine: SummaryEngineKind) -> String? {
+        guard let account = Keychain.account(for: engine), let key = Keychain.read(account), !key.isEmpty else { return nil }
+        return key
+    }
+
+    /// Sends one request and hands back the status and body, or why nothing came back.
+    static func send(_ request: URLRequest, provider: String) async -> Result<(Int, Data), SummaryFailure> {
         do {
             let (data, response) = try await session.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            return parse(engine, status: status, data: data)
+            return .success(((response as? HTTPURLResponse)?.statusCode ?? 0, data))
         } catch let error as URLError where error.code == .notConnectedToInternet || error.code == .networkConnectionLost {
             return .failure(SummaryFailure("This Mac is offline, so \(provider) could not be reached."))
         } catch let error as URLError where error.code == .timedOut {
             return .failure(SummaryFailure("\(provider) took too long to answer. Please try again."))
         } catch {
             return .failure(SummaryFailure("\(provider) could not be reached.\n\(error.localizedDescription)"))
+        }
+    }
+
+    /// Asks the provider whether a key works. Nil means it does.
+    static func check(_ engine: SummaryEngineKind, key: String) async -> SummaryFailure? {
+        guard let request = KeyCheck.request(engine, key: key) else { return nil }
+        switch await send(request, provider: engine.provider) {
+        case .success(let (status, data)): return KeyCheck.failure(engine, status: status, data: data)
+        case .failure(let failure): return failure
         }
     }
 }

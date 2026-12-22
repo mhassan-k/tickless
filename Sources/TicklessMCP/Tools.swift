@@ -92,8 +92,9 @@ extension MCPServer {
 
     // MARK: - Dispatch
 
-    func run(_ name: String, _ arguments: [String: Any], store: DataStore) throws -> [String: Any] {
-        let hide = store.setting(MCPSettings.hideDetails) == "1"
+    /// `hide` overrides the MCP switch for titles, addresses and paths, for callers with their own switch.
+    func run(_ name: String, _ arguments: [String: Any], store: DataStore, hide: Bool? = nil) throws -> [String: Any] {
+        let hide = hide ?? (store.setting(MCPSettings.hideDetails) == "1")
         let tree = ProjectTree(store.projects())
         switch name {
         case "get_summary": return try getSummary(arguments, store, tree)
@@ -356,7 +357,17 @@ extension MCPServer {
 
     // MARK: - Writing
 
-    private func createTimeEntry(_ arguments: [String: Any], _ store: DataStore, _ tree: ProjectTree) throws -> [String: Any] {
+    /// A time entry as the arguments describe it, checked but not saved.
+    struct EntryRequest {
+        let start: Double
+        let end: Double
+        let title: String
+        let projectID: Int64?
+        let notes: String
+        let billing: BillingStatus
+    }
+
+    func entryRequest(_ arguments: [String: Any], _ tree: ProjectTree) throws -> EntryRequest {
         guard let rawStart = arguments["start"] as? String, let rawEnd = arguments["end"] as? String else {
             throw ToolError("A time entry needs a \"start\" and an \"end\".")
         }
@@ -366,20 +377,32 @@ extension MCPServer {
         guard end - start <= 86400 else { throw ToolError("One entry cannot be longer than 24 hours.") }
         let title = (arguments["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { throw ToolError("A time entry needs a \"title\".") }
-
         let projectID = try (arguments["project"] as? String).map { try resolveProject($0, tree) }
         let status = try (arguments["billing"] as? String).map(billing) ?? .undetermined
-        let id = store.addEntry(start: start, end: end, projectID: projectID, title: title,
-                                notes: arguments["notes"] as? String ?? "", billing: status)
+        return EntryRequest(start: start, end: end, title: title, projectID: projectID,
+                            notes: arguments["notes"] as? String ?? "", billing: status)
+    }
+
+    private func createTimeEntry(_ arguments: [String: Any], _ store: DataStore, _ tree: ProjectTree) throws -> [String: Any] {
+        let entry = try entryRequest(arguments, tree)
+        let id = store.addEntry(start: entry.start, end: entry.end, projectID: entry.projectID, title: entry.title,
+                                notes: entry.notes, billing: entry.billing)
         guard id > 0 else { throw ToolError("Tickless could not save the entry.") }
         return [
             "created": true,
-            "entry": entryRow(TimeEntry(id: id, start: start, end: end, projectID: projectID, title: title,
-                                        notes: arguments["notes"] as? String ?? "", billing: status), tree),
+            "entry": entryRow(TimeEntry(id: id, start: entry.start, end: entry.end, projectID: entry.projectID,
+                                        title: entry.title, notes: entry.notes, billing: entry.billing), tree),
         ]
     }
 
-    private func assignProject(_ arguments: [String: Any], _ store: DataStore, _ tree: ProjectTree) throws -> [String: Any] {
+    /// Filing as the arguments describe it, checked but not done.
+    struct AssignRequest {
+        let ids: [Int64]
+        let missing: [Int64]
+        let projectID: Int64?
+    }
+
+    func assignRequest(_ arguments: [String: Any], _ store: DataStore, _ tree: ProjectTree) throws -> AssignRequest {
         let asked = (arguments["activity_ids"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.int64Value }
         guard !asked.isEmpty else { throw ToolError("Give at least one id in \"activity_ids\".") }
         guard asked.count <= 500 else { throw ToolError("File at most 500 activities in one call.") }
@@ -395,11 +418,16 @@ extension MCPServer {
         }
         let ids = store.existingActivityIDs(asked)
         guard !ids.isEmpty else { throw ToolError("None of those activity ids exist.") }
-        store.assign(activityIDs: ids, to: projectID)
+        return AssignRequest(ids: ids, missing: asked.filter { !ids.contains($0) }, projectID: projectID)
+    }
+
+    private func assignProject(_ arguments: [String: Any], _ store: DataStore, _ tree: ProjectTree) throws -> [String: Any] {
+        let request = try assignRequest(arguments, store, tree)
+        store.assign(activityIDs: request.ids, to: request.projectID)
         return [
-            "updated": ids.count,
-            "not_found": asked.filter { !ids.contains($0) },
-            "project": tree.path(projectID),
+            "updated": request.ids.count,
+            "not_found": request.missing,
+            "project": tree.path(request.projectID),
         ]
     }
 }

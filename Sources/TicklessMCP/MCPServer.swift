@@ -20,12 +20,13 @@ public final class MCPServer {
     var lastStoreError: String?
 
     /// `store` is nil when Tickless has never run and there is no database to read.
+    /// `watchErrors` takes over the store's error handler, which a server inside the app must leave alone.
     public init(store: DataStore?, calendar: Calendar = .current, now: @escaping () -> Date = Date.init,
-                onWrite: @escaping () -> Void = {}) {
+                onWrite: @escaping () -> Void = {}, watchErrors: Bool = true) {
         self.store = store
         self.moments = Moments(calendar: calendar, now: now)
         self.onWrite = onWrite
-        store?.onError = { [weak self] message in self?.lastStoreError = message }
+        if watchErrors { store?.onError = { [weak self] message in self?.lastStoreError = message } }
     }
 
     // MARK: - JSON-RPC

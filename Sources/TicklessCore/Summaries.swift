@@ -486,3 +486,56 @@ public enum GeminiGenerate {
         return text.isEmpty ? .failure(.empty("Gemini")) : .success(text)
     }
 }
+
+// MARK: - Checking a key
+
+/// The one small request that says whether a key works: each provider's list of models, which
+/// costs nothing and sends none of the user's data.
+public enum KeyCheck {
+    public static func request(_ engine: SummaryEngineKind, key: String) -> URLRequest? {
+        var request: URLRequest
+        switch engine {
+        case .off, .device:
+            return nil
+        case .claude:
+            request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/models?limit=1")!)
+            request.setValue(key, forHTTPHeaderField: "x-api-key")
+            request.setValue(ClaudeMessages.apiVersion, forHTTPHeaderField: "anthropic-version")
+        case .openai:
+            request = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
+            request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        case .gemini:
+            request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1")!)
+            request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        }
+        request.httpMethod = "GET"
+        request.timeoutInterval = 20
+        return request
+    }
+
+    /// Nil when the key works; otherwise why not, in words fit to show.
+    public static func failure(_ engine: SummaryEngineKind, status: Int, data: Data) -> SummaryFailure? {
+        guard !(200..<300).contains(status) else { return nil }
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let detail = (object?["error"] as? [String: Any])?["message"] as? String
+        let badKey = engine == .gemini && status == 400 && (detail ?? "").localizedCaseInsensitiveContains("API key")
+        let code = badKey ? 401 : status
+        var message = SummaryFailure.message(provider: engine.provider, status: code, detail: detail)
+        if code == 401 {
+            message = "\(engine.provider) did not accept the API key. Check that you copied all of it, and that it is still active."
+        }
+        return SummaryFailure(message)
+    }
+}
+
+public extension SummaryPrompt {
+    /// For the notes of one time entry, from the activity recorded while it ran.
+    static let notes = """
+    You write the notes for one block of someone's working time, from a table their time tracker made of \
+    what was on screen during it. Write two or three short lines in the first person, past tense, saying \
+    what was worked on. No heading, no durations unless they help, no bullet points.
+
+    Use only what the table says. Do not guess what a file or a page was about beyond its name. Do not \
+    mention the table. Keep it under 60 words.
+    """
+}

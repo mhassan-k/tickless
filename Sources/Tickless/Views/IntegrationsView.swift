@@ -2,13 +2,15 @@ import AppKit
 import SwiftUI
 import TicklessCore
 
-/// The AI features in one place: the MCP server an assistant can start, and written summaries.
-/// Both are off until switched on here, and the last card says what leaves the Mac as a result.
+/// The AI features in one place: the provider and key that summaries and Ask Tickless share, a
+/// switch for each use, and the MCP server outside assistants can start. Everything is off until
+/// switched on here, and the last card says what leaves the Mac as a result.
 struct IntegrationsView: View {
     @Environment(AppModel.self) private var model
     @State private var client: MCPClient = .claudeCode
     @State private var copied = false
     @State private var newKey = ""
+    @State private var showingSetup = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,8 +18,9 @@ struct IntegrationsView: View {
             Hairline()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    providerCard
+                    usesCard
                     assistantsCard
-                    summariesCard
                     ledgerCard
                 }
                 .frame(maxWidth: 780, alignment: .leading)
@@ -29,42 +32,249 @@ struct IntegrationsView: View {
     }
 
     private var eyebrow: String {
-        let on = (model.mcpEnabled ? 1 : 0) + (model.summariesReady ? 1 : 0)
-        return on == 0 ? "Both off · everything stays on this Mac" : "\(on) of 2 on"
+        let on = [model.summariesReady, model.askReady, model.mcpEnabled].filter { $0 }.count
+        let base = on == 0 ? "All off · everything stays on this Mac" : "\(on) of 3 on"
+        return model.aiEngine.isCloud ? base + " · AI provider: \(model.aiEngine.provider)" : base
     }
 
-    // MARK: - AI assistants
+    // MARK: - AI provider
+
+    private var providerCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            IntegrationHeader(title: "AI provider",
+                              detail: "One key for AI summaries and Ask Tickless. Added once, used by both.",
+                              on: model.providerReady && !keyRejected, state: providerState) { EmptyView() }
+            HStack(alignment: .top, spacing: 8) {
+                EngineTile(title: "On this Mac", detail: "Built into macOS. Summaries only.",
+                           selected: model.aiEngine == .device) { choose(.device) }
+                ForEach(SummaryEngineKind.cloud) { engine in
+                    EngineTile(title: engine.provider,
+                               detail: model.hasAIKey(for: engine) ? "Key saved" : "With your own key",
+                               selected: model.aiEngine == engine) { choose(engine) }
+                }
+            }
+            .padding(.top, 14)
+            if model.aiEngine == .device, case .unavailable(let reason) = Summarizer.deviceStatus {
+                Label(reason, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(Brand.ink)
+                    .padding(.top, 12)
+            }
+            if model.aiEngine.isCloud {
+                divider
+                providerSetup(model.aiEngine)
+            }
+            if model.aiEngine != .off {
+                divider
+                Text(providerFooter)
+                    .font(.caption)
+                    .foregroundStyle(Brand.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .card(padding: 18)
+    }
+
+    /// A key typed for one provider must not be saved under another.
+    private func choose(_ engine: SummaryEngineKind) {
+        newKey = ""
+        model.setAIEngine(engine)
+    }
+
+    private var keyRejected: Bool {
+        if case .rejected = model.keyStatus(for: model.aiEngine) { return true }
+        return false
+    }
+
+    private var providerState: String {
+        switch model.aiEngine {
+        case .off: return "Not chosen"
+        case .device: return "On this Mac"
+        case .claude, .openai, .gemini:
+            guard model.hasAIKey(for: model.aiEngine) else { return "Needs a key" }
+            return keyRejected ? "Key not accepted" : "Connected"
+        }
+    }
+
+    /// The model and the key for the provider that is chosen.
+    private func providerSetup(_ engine: SummaryEngineKind) -> some View {
+        let status = model.keyStatus(for: engine)
+        let checking = status == .checking
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Model")
+                Spacer()
+                Picker("Model", selection: Binding(get: { model.aiModel(for: engine) },
+                                                   set: { model.setAIModel($0, for: engine) })) {
+                    ForEach(engine.models) { Text($0.label).tag($0.id) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            HStack {
+                Text("\(engine.provider) API key")
+                Spacer()
+                if model.hasAIKey(for: engine) {
+                    if checking {
+                        ProgressView().controlSize(.small)
+                        Text("Checking…").foregroundStyle(Brand.muted)
+                    } else if case .rejected = status {
+                        StateLabel(on: false, text: "Saved, but not accepted")
+                    } else {
+                        StateLabel(on: true, text: "Saved in your keychain")
+                    }
+                    Button("Check again") { Task { await model.recheckAIKey(for: engine) } }
+                        .buttonStyle(.brandSecondary)
+                        .disabled(checking)
+                    Button("Remove") { model.setAIKey("", for: engine) }
+                        .buttonStyle(.brandSecondary)
+                        .disabled(checking)
+                } else {
+                    SecureField("Key", text: $newKey, prompt: Text(keyPrompt(engine)))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 240)
+                        .onSubmit(saveKey)
+                        .disabled(checking)
+                    Button(checking ? "Checking…" : "Save", action: saveKey)
+                        .buttonStyle(.brandPrimary)
+                        .disabled(checking || newKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            switch status {
+            case .rejected(let reason):
+                Label(reason, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(Brand.ink)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .connected(let when):
+                Text("Checked \(checkedTime(when)). \(engine.provider) accepted the key.")
+                    .font(.caption)
+                    .foregroundStyle(Brand.muted)
+            default:
+                if !model.hasAIKey(for: engine) {
+                    Text("Save checks the key with one small request to \(engine.provider), which sends none of your data. A key that is not accepted is not kept.")
+                        .font(.caption)
+                        .foregroundStyle(Brand.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func checkedTime(_ date: Date) -> String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        return Calendar.current.isDateInToday(date) ? "today at \(time)" : date.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    private func keyPrompt(_ engine: SummaryEngineKind) -> String {
+        switch engine {
+        case .claude: return "sk-ant-…"
+        case .openai: return "sk-…"
+        default: return "Paste your key"
+        }
+    }
+
+    private var providerFooter: String {
+        let engine = model.aiEngine
+        switch engine {
+        case .off:
+            return ""
+        case .device:
+            return "Summaries are written by the model built into macOS. Nothing leaves this Mac. Ask Tickless needs Claude, OpenAI or Gemini."
+        case .claude, .openai, .gemini:
+            let kept = "Your key is stored in the macOS keychain and read only when a request is made. Nothing is sent until you press Write summary or ask a question."
+            switch engine {
+            case .claude: return kept + " If Claude declines a request, the API may answer with a fallback model."
+            case .openai: return kept + " Tickless asks OpenAI not to store the responses."
+            default: return kept
+            }
+        }
+    }
+
+    // MARK: - Uses
+
+    private var askAvailable: Bool { model.askOn && model.aiEngine.isCloud }
+
+    private var usesCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Use it for").font(.system(size: 15, weight: .semibold)).foregroundStyle(Brand.ink)
+            divider
+            SwitchRow(title: "AI summaries",
+                      detail: "A short written account of a day or a week. On Reports, as Recap this day on the Timeline, and as Draft notes on time entries.",
+                      isOn: Binding(get: { model.summariesOn && model.aiEngine != .off }, set: { model.setSummariesOn($0) }))
+                .disabled(model.aiEngine == .off)
+            divider
+            SwitchRow(title: "Ask Tickless",
+                      detail: model.aiEngine.isCloud
+                          ? "Ask questions about your time on the Ask screen. Tickless looks the answer up on this Mac and sends \(model.aiEngine.provider) only what answers the question."
+                          : "Ask questions about your time on the Ask screen. Needs Claude, OpenAI or Gemini with your own key.",
+                      isOn: Binding(get: { model.askOn && model.aiEngine.isCloud }, set: { model.setAskOn($0) }))
+                .disabled(!model.aiEngine.isCloud)
+            VStack(spacing: 12) {
+                SwitchRow(title: "Let Ask Tickless add entries and file activity",
+                          detail: "Each change comes back as a card. Nothing is written until you press Add.",
+                          isOn: Binding(get: { model.askAllowWrites }, set: { model.setAskAllowWrites($0) }))
+                SwitchRow(title: "Hide window titles, addresses and file paths",
+                          detail: "\(model.aiEngine.isCloud ? model.aiEngine.provider : "The provider") still sees apps, projects and durations.",
+                          isOn: Binding(get: { model.askHideDetails }, set: { model.setAskHideDetails($0) }))
+            }
+            .padding(.leading, 14)
+            .overlay(alignment: .leading) { Rectangle().fill(Brand.hairline).frame(width: 1) }
+            .padding(.leading, 16)
+            .padding(.top, 12)
+            .disabled(!askAvailable)
+            .opacity(askAvailable ? 1 : 0.5)
+            if model.askReady {
+                HStack {
+                    Spacer()
+                    Button("Open Ask") { model.pane = .ask }
+                        .buttonStyle(.brandSecondary)
+                }
+                .padding(.top, 12)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 18)
+    }
+
+    // MARK: - Outside assistants
 
     private var assistantsCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            IntegrationHeader(title: "AI assistants",
-                              detail: "Let an assistant such as Claude, Codex or Gemini answer questions about your time.",
+            IntegrationHeader(title: "Outside assistants",
+                              detail: "Claude Code, Claude Desktop, Codex or the Gemini CLI, through the MCP server. Needs no key here.",
                               on: model.mcpEnabled, state: model.mcpEnabled ? "On" : "Off") {
                 Toggle("Let AI assistants read my time", isOn: Binding(
                     get: { model.mcpEnabled }, set: { model.setMCPEnabled($0) }))
                     .labelsHidden()
                     .toggleStyle(.switch)
+                Button(showingSetup ? "Hide setup" : "Show setup") { showingSetup.toggle() }
+                    .buttonStyle(.brandSecondary)
             }
-            divider
-            VStack(spacing: 12) {
-                SwitchRow(title: "Let assistants add entries and file activity",
-                          detail: "Off means read only.",
-                          isOn: Binding(get: { model.mcpAllowWrites }, set: { model.setMCPAllowWrites($0) }))
-                SwitchRow(title: "Hide window titles, addresses and file paths",
-                          detail: "Assistants still see apps, projects and durations.",
-                          isOn: Binding(get: { model.mcpHideDetails }, set: { model.setMCPHideDetails($0) }))
+            if showingSetup {
+                divider
+                VStack(spacing: 12) {
+                    SwitchRow(title: "Let assistants add entries and file activity",
+                              detail: "Off means read only.",
+                              isOn: Binding(get: { model.mcpAllowWrites }, set: { model.setMCPAllowWrites($0) }))
+                    SwitchRow(title: "Hide window titles, addresses and file paths",
+                              detail: "Assistants still see apps, projects and durations.",
+                              isOn: Binding(get: { model.mcpHideDetails }, set: { model.setMCPHideDetails($0) }))
+                }
+                .disabled(!model.mcpEnabled)
+                .opacity(model.mcpEnabled ? 1 : 0.5)
+                divider
+                connect
+                divider
+                abilities
+                divider
+                Text("Tickless includes an MCP server, a small program an assistant starts on this Mac. It opens no network connection itself, and it answers nothing until the switch at the top is on. What an assistant reads is sent to that assistant\u{2019}s provider.")
+                    .font(.caption)
+                    .foregroundStyle(Brand.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .disabled(!model.mcpEnabled)
-            .opacity(model.mcpEnabled ? 1 : 0.5)
-            divider
-            connect
-            divider
-            abilities
-            divider
-            Text("Tickless includes an MCP server, a small program an assistant starts on this Mac. It opens no network connection itself, and it answers nothing until the switch at the top is on. What an assistant reads is sent to that assistant\u{2019}s provider.")
-                .font(.caption)
-                .foregroundStyle(Brand.muted)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .card(padding: 18)
     }
@@ -118,139 +328,16 @@ struct IntegrationsView: View {
         }
     }
 
-    // MARK: - AI summaries
-
-    private var summariesCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            IntegrationHeader(title: "AI summaries",
-                              detail: "A short written account of a day or a week, on the Reports screen.",
-                              on: model.summariesReady, state: engineState) {
-                if model.aiEngine != .off {
-                    Button("Open Reports") { model.pane = .reports }
-                        .buttonStyle(.brandSecondary)
-                }
-            }
-            HStack(alignment: .top, spacing: 8) {
-                EngineTile(title: "Off", detail: "No summaries are written.",
-                           selected: model.aiEngine == .off) { choose(.off) }
-                EngineTile(title: "On this Mac", detail: "The model built into macOS. Nothing leaves this Mac.",
-                           selected: model.aiEngine == .device) { choose(.device) }
-            }
-            .padding(.top, 14)
-            SectionLabel("With your own API key")
-                .padding(.top, 16)
-                .padding(.bottom, 8)
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(SummaryEngineKind.cloud) { engine in
-                    EngineTile(title: engine.provider,
-                               detail: model.hasAIKey(for: engine) ? "Key saved. Sent only when you press Write summary."
-                                                                   : "Sent only when you press Write summary.",
-                               selected: model.aiEngine == engine) { choose(engine) }
-                }
-            }
-            if model.aiEngine == .device, case .unavailable(let reason) = Summarizer.deviceStatus {
-                Label(reason, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(Brand.ink)
-                    .padding(.top, 12)
-            }
-            if model.aiEngine.isCloud {
-                divider
-                providerSetup(model.aiEngine)
-            }
-            if model.aiEngine != .off {
-                divider
-                Text(summaryFooter)
-                    .font(.caption)
-                    .foregroundStyle(Brand.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .card(padding: 18)
-    }
-
-    /// A key typed for one provider must not be saved under another.
-    private func choose(_ engine: SummaryEngineKind) {
-        newKey = ""
-        model.setAIEngine(engine)
-    }
-
-    private var engineState: String {
-        switch model.aiEngine {
-        case .off: return "Off"
-        case .device: return "On this Mac"
-        case .claude, .openai, .gemini:
-            return model.hasAIKey(for: model.aiEngine) ? model.aiEngine.provider : "Needs a key"
-        }
-    }
-
-    /// The model and the key for the provider that is chosen.
-    private func providerSetup(_ engine: SummaryEngineKind) -> some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text("Model")
-                Spacer()
-                Picker("Model", selection: Binding(get: { model.aiModel(for: engine) },
-                                                   set: { model.setAIModel($0, for: engine) })) {
-                    ForEach(engine.models) { Text($0.label).tag($0.id) }
-                }
-                .labelsHidden()
-                .fixedSize()
-            }
-            HStack {
-                Text("\(engine.provider) API key")
-                Spacer()
-                if model.hasAIKey(for: engine) {
-                    StateLabel(on: true, text: "Saved in your keychain")
-                    Button("Remove") { model.setAIKey("", for: engine) }
-                        .buttonStyle(.brandSecondary)
-                } else {
-                    SecureField("Key", text: $newKey, prompt: Text(keyPrompt(engine)))
-                        .labelsHidden()
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 240)
-                        .onSubmit(saveKey)
-                    Button("Save", action: saveKey)
-                        .buttonStyle(.brandPrimary)
-                        .disabled(newKey.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-        }
-    }
-
-    private func keyPrompt(_ engine: SummaryEngineKind) -> String {
-        switch engine {
-        case .claude: return "sk-ant-…"
-        case .openai: return "sk-…"
-        default: return "Paste your key"
-        }
-    }
-
-    private var summaryFooter: String {
-        let engine = model.aiEngine
-        switch engine {
-        case .off:
-            return ""
-        case .device:
-            return "Summaries are written by the model built into macOS. Nothing leaves this Mac."
-        case .claude, .openai, .gemini:
-            let sent = "When you press Write summary on the Reports screen, Tickless sends a short table of that period to the \(engine.provider) API with your own key: minutes, project, app, and the window title or site name. You can read the exact text first. Nothing is sent at any other time. Your key is stored in the macOS keychain."
-            switch engine {
-            case .claude: return sent + " If Claude declines a request, the API may answer with a fallback model."
-            case .openai: return sent + " Tickless asks OpenAI not to store the response."
-            default: return sent
-            }
-        }
-    }
-
     // MARK: - What leaves this Mac
 
     private var ledgerCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionLabel("What leaves this Mac")
-            LedgerRow(name: "AI assistants", leaves: model.mcpEnabled, what: assistantsLeave)
+            LedgerRow(name: "AI summaries", leaves: model.summariesReady && model.aiEngine.isCloud, what: summariesLeave)
             Hairline()
-            LedgerRow(name: "AI summaries", leaves: model.aiEngine.isCloud, what: summariesLeave)
+            LedgerRow(name: "Ask Tickless", leaves: model.askReady, what: askLeave)
+            Hairline()
+            LedgerRow(name: "Outside assistants", leaves: model.mcpEnabled, what: assistantsLeave)
         }
         .card(padding: 18)
     }
@@ -263,8 +350,15 @@ struct IntegrationsView: View {
     }
 
     private var summariesLeave: String {
-        model.aiEngine.isCloud
+        model.summariesReady && model.aiEngine.isCloud
             ? "A table of the period to \(model.aiEngine.provider), when you press Write summary" : "Nothing"
+    }
+
+    private var askLeave: String {
+        guard model.askReady else { return "Nothing" }
+        return model.askHideDetails
+            ? "Your question and the tool results that answer it, without titles, addresses or paths, to \(model.aiEngine.provider)"
+            : "Your question and the tool results that answer it, to \(model.aiEngine.provider)"
     }
 
     // MARK: - Pieces
@@ -273,9 +367,14 @@ struct IntegrationsView: View {
         Hairline().padding(.vertical, 14)
     }
 
+    /// The key is kept only once the provider accepts it; a refused one stays in the field to fix.
     private func saveKey() {
-        model.setAIKey(newKey, for: model.aiEngine)
-        newKey = ""
+        let engine = model.aiEngine, key = newKey
+        guard !key.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        Task {
+            await model.saveCheckedAIKey(key, for: engine)
+            if model.hasAIKey(for: engine) { newKey = "" }
+        }
     }
 
     private func copy() {
@@ -331,7 +430,7 @@ private struct SwitchRow: View {
     }
 }
 
-/// One of the three ways to write summaries. The chosen one carries an ink outline.
+/// One of the providers. The chosen one carries an ink outline.
 private struct EngineTile: View {
     let title: String
     let detail: String

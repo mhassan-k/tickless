@@ -1,0 +1,140 @@
+import Foundation
+import TicklessCore
+
+/// A change a tool would make, described for a card the user can Add or Discard.
+public struct WriteProposal: Equatable {
+    public struct Field: Equatable {
+        public let label: String
+        public let value: String
+    }
+
+    public enum Kind: Equatable {
+        case newEntry
+        case fileActivity
+    }
+
+    public let kind: Kind
+    public let headline: String
+    public let detail: String
+    public let fields: [Field]
+    /// The project the change files under, for its colour.
+    public let projectID: Int64?
+    /// What goes back to the tool when the user presses Add.
+    public let call: AssistantToolCall
+}
+
+/// The MCP server's tools, for the assistant inside the app. Reading tools run at once on this
+/// Mac. Writing tools never run when asked: they come back as a proposal, and run only on commit.
+public final class LocalTools {
+    private let server: MCPServer
+    private let store: DataStore
+
+    public init(store: DataStore, calendar: Calendar = .current, now: @escaping () -> Date = Date.init) {
+        self.store = store
+        server = MCPServer(store: store, calendar: calendar, now: now, watchErrors: false)
+    }
+
+    /// The tools to offer. Writing tools are left out unless changes are allowed.
+    public static func tools(allowWrites: Bool) -> [AssistantTool] {
+        MCPServer.tools.filter { allowWrites || !$0.writes }.map { definition in
+            AssistantTool(name: definition.name, description: definition.description, schema: [
+                "type": "object", "properties": definition.properties, "required": definition.required,
+            ])
+        }
+    }
+
+    public static func writes(_ name: String) -> Bool {
+        MCPServer.tools.first { $0.name == name }?.writes ?? false
+    }
+
+    /// The tool's name as the app shows it.
+    public static func title(_ name: String) -> String {
+        MCPServer.tools.first { $0.name == name }?.title ?? name
+    }
+
+    /// Runs a reading tool. A writing tool is refused here: use `propose` and `commit`.
+    public func read(_ call: AssistantToolCall, hideDetails: Bool) -> AssistantToolOutput {
+        guard MCPServer.tools.contains(where: { $0.name == call.name }) else {
+            return AssistantToolOutput(call: call, text: "There is no tool called \(call.name).", isError: true)
+        }
+        guard !Self.writes(call.name) else {
+            return AssistantToolOutput(call: call, text: "This tool changes data and needs the user's approval.", isError: true)
+        }
+        return attempt(call) { try server.run(call.name, call.argumentObject, store: store, hide: hideDetails) }
+    }
+
+    /// Checks a writing call and describes it, changing nothing.
+    public func propose(_ call: AssistantToolCall) -> Result<WriteProposal, AssistantToolOutput> {
+        let tree = ProjectTree(store.projects())
+        let arguments = call.argumentObject
+        do {
+            switch call.name {
+            case "create_time_entry":
+                let entry = try server.entryRequest(arguments, tree)
+                var fields = [
+                    WriteProposal.Field(label: "Title", value: entry.title),
+                    WriteProposal.Field(label: "When", value: span(entry.start, entry.end)),
+                    WriteProposal.Field(label: "Project", value: entry.projectID == nil ? "None" : tree.path(entry.projectID)),
+                    WriteProposal.Field(label: "Billing", value: entry.billing.label),
+                ]
+                if !entry.notes.isEmpty { fields.append(WriteProposal.Field(label: "Notes", value: entry.notes)) }
+                return .success(WriteProposal(kind: .newEntry, headline: entry.title,
+                                              detail: Format.duration(entry.end - entry.start) + " as a time entry",
+                                              fields: fields, projectID: entry.projectID, call: call))
+            case "assign_project":
+                let request = try server.assignRequest(arguments, store, tree)
+                let activities = store.activities(ids: request.ids)
+                let seconds = activities.reduce(0) { $0 + $1.duration }
+                var apps: [String] = []
+                for activity in activities where !apps.contains(activity.app) { apps.append(activity.app) }
+                let shownApps = apps.prefix(3).joined(separator: ", ") + (apps.count > 3 ? " and others" : "")
+                let target = request.projectID == nil ? "Unassigned" : tree.path(request.projectID)
+                let days = activities.first.map { first in
+                    let last = activities.last ?? first
+                    return Calendar.current.isDate(Date(timeIntervalSince1970: first.start),
+                                                   inSameDayAs: Date(timeIntervalSince1970: last.start))
+                        ? " on " + day(first.start) : " from " + day(first.start) + " to " + day(last.start)
+                } ?? ""
+                let count = activities.count == 1 ? "1 activity" : "\(activities.count) activities"
+                return .success(WriteProposal(
+                    kind: .fileActivity,
+                    headline: request.projectID == nil
+                        ? "Mark \(Format.duration(seconds))\(days) as unassigned"
+                        : "File \(Format.duration(seconds))\(days) under \(target)",
+                    detail: "\(count) in \(shownApps). Rules will no longer move them.",
+                    fields: [], projectID: request.projectID, call: call))
+            default:
+                return .failure(AssistantToolOutput(call: call, text: "There is no writing tool called \(call.name).", isError: true))
+            }
+        } catch let error as ToolError {
+            return .failure(AssistantToolOutput(call: call, text: error.message, isError: true))
+        } catch {
+            return .failure(AssistantToolOutput(call: call, text: "Tickless hit an unexpected error: \(error)", isError: true))
+        }
+    }
+
+    /// Makes the change a proposal described. Only the user's Add calls this.
+    public func commit(_ proposal: WriteProposal) -> AssistantToolOutput {
+        attempt(proposal.call) { try server.run(proposal.call.name, proposal.call.argumentObject, store: store) }
+    }
+
+    private func attempt(_ call: AssistantToolCall, _ body: () throws -> [String: Any]) -> AssistantToolOutput {
+        do {
+            return AssistantToolOutput(call: call, text: MCPServer.encode(try body()), isError: false)
+        } catch let error as ToolError {
+            return AssistantToolOutput(call: call, text: error.message, isError: true)
+        } catch {
+            return AssistantToolOutput(call: call, text: "Tickless hit an unexpected error: \(error)", isError: true)
+        }
+    }
+
+    private func day(_ t: Double) -> String {
+        Date(timeIntervalSince1970: t).formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    private func span(_ start: Double, _ end: Double) -> String {
+        let from = Date(timeIntervalSince1970: start), to = Date(timeIntervalSince1970: end)
+        let time = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+        return day(start) + " · " + from.formatted(time) + "–" + to.formatted(time)
+    }
+}

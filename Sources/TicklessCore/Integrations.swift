@@ -62,6 +62,14 @@ public enum SummarySettings {
     public static let model = "ai.model"
     public static let openAIModel = "ai.openaiModel"
     public static let geminiModel = "ai.geminiModel"
+    /// Whether the chosen provider writes summaries. Unset means yes, as before the switch existed.
+    public static let summaries = "ai.summaries"
+    /// Whether the Ask screen may use the chosen provider. Off until switched on.
+    public static let ask = "ai.ask"
+    /// Whether Ask Tickless may propose new entries and filing. Each one still waits for Add.
+    public static let askAllowWrites = "ai.askWrites"
+    /// Whether Ask Tickless leaves window titles, addresses and file paths out of what it sends.
+    public static let askHideDetails = "ai.askHide"
 }
 
 /// An assistant the MCP server can be connected to, and what to paste to connect it.
