@@ -10,7 +10,7 @@ struct ToolError: Error {
 /// A Model Context Protocol server over Tickless data. One JSON-RPC message goes in as a line
 /// of text and at most one comes back, so the whole protocol can be tested without a process.
 public final class MCPServer {
-    public static let serverVersion = "0.2.4"
+    public static let serverVersion = "0.2.5"
     /// Newest first. The server answers in the client's version when it knows it.
     static let protocolVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
