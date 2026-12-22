@@ -11,6 +11,8 @@ import TicklessCore
 final class AppModel {
     @ObservationIgnored let store: DataStore
     @ObservationIgnored private var tracker: Tracker!
+    /// The optional focus timer, which runs on top of tracking.
+    @ObservationIgnored private(set) var focus: FocusModel!
 
     private(set) var projects: [Project] = []
     private(set) var tree = ProjectTree([])
@@ -79,6 +81,8 @@ final class AppModel {
             if let account = Keychain.account(for: engine), Keychain.exists(account) { aiKeysSaved.insert(engine.rawValue) }
         }
         reloadCaches()
+        focus = FocusModel(store: store)
+        focus.onSaved = { [weak self] in self?.revision += 1 }
 
         let recorder = ActivityRecorder(store: store, engine: RulesEngine(rules: rules))
         tracker = Tracker(recorder: recorder)

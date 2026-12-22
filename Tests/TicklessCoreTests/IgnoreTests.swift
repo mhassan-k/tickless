@@ -77,7 +77,8 @@ import Testing
         sqlite3_close(handle)
 
         let store = try DataStore(path: path)
-        #expect(try store.db.query("PRAGMA user_version") { $0.int(0) }.first == 2)
+        #expect(try store.db.query("PRAGMA user_version") { $0.int(0) }.first == 3)
+        #expect(store.focusSessions(from: day, to: day + 3600).isEmpty)
         #expect(store.trackedSeconds(from: day, to: day + 3600) == 300)
         #expect(store.activities(from: day, to: day + 3600).count == 1)
         // Opening it again, as the assistant server does, changes nothing.

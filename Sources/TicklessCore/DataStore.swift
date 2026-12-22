@@ -93,6 +93,22 @@ public final class DataStore {
                 """)
             }
         }
+        if version < 3 {
+            try db.transaction {
+                try db.exec("""
+                CREATE TABLE focus_sessions(
+                    id INTEGER PRIMARY KEY,
+                    start REAL NOT NULL,
+                    end REAL NOT NULL,
+                    planned REAL NOT NULL,
+                    focused REAL NOT NULL,
+                    intent TEXT NOT NULL DEFAULT '',
+                    completed INTEGER NOT NULL DEFAULT 0);
+                CREATE INDEX idx_focus_start ON focus_sessions(start);
+                PRAGMA user_version = 3;
+                """)
+            }
+        }
     }
 
     /// A small editable starting set, so the first day of tracking is already sorted.
@@ -435,6 +451,34 @@ public final class DataStore {
         write { try db.run("DELETE FROM exclusions WHERE id=?", [id]) }
     }
 
+    // MARK: - Focus sessions
+
+    /// Focus rounds overlapping [from, to), oldest first.
+    public func focusSessions(from: Double, to: Double) -> [FocusSession] {
+        read([]) {
+            try db.query(
+                "SELECT id, start, end, planned, focused, intent, completed FROM focus_sessions WHERE start < ? AND end > ? ORDER BY start, id",
+                [to, from]
+            ) {
+                FocusSession(id: $0.int(0), start: $0.double(1), end: $0.double(2), planned: $0.double(3),
+                             focused: $0.double(4), intent: $0.text(5), completed: $0.int(6) != 0)
+            }
+        }
+    }
+
+    @discardableResult
+    public func addFocusSession(start: Double, end: Double, planned: Double, focused: Double,
+                                intent: String, completed: Bool) -> Int64 {
+        read(0) {
+            try db.run("INSERT INTO focus_sessions(start, end, planned, focused, intent, completed) VALUES(?,?,?,?,?,?)",
+                       [start, end, planned, focused, intent, completed ? 1 : 0])
+        }
+    }
+
+    public func deleteFocusSession(id: Int64) {
+        write { try db.run("DELETE FROM focus_sessions WHERE id=?", [id]) }
+    }
+
     // MARK: - Settings
 
     public func setting(_ key: String) -> String? {
@@ -495,8 +539,8 @@ public final class DataStore {
 
     // MARK: - Erase
 
-    /// Deletes all recorded activity and entries. Projects, rules and settings stay.
+    /// Deletes all recorded activity, entries and focus rounds. Projects, rules and settings stay.
     public func eraseRecordedData() {
-        write { try db.exec("DELETE FROM activities; DELETE FROM entries; VACUUM;") }
+        write { try db.exec("DELETE FROM activities; DELETE FROM entries; DELETE FROM focus_sessions; VACUUM;") }
     }
 }

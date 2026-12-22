@@ -3,12 +3,13 @@ import SwiftUI
 import TicklessCore
 
 enum Pane: String, CaseIterable, Identifiable {
-    case day, activities, reports, billing, projects, integrations, settings
+    case day, focus, activities, reports, billing, projects, integrations, settings
     var id: String { rawValue }
 
     var label: String {
         switch self {
         case .day: return "Timeline"
+        case .focus: return "Focus"
         case .activities: return "Activities"
         case .reports: return "Reports"
         case .billing: return "Time Entries"
@@ -21,6 +22,7 @@ enum Pane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .day: return "calendar.day.timeline.left"
+        case .focus: return "timer"
         case .activities: return "list.bullet.rectangle"
         case .reports: return "chart.bar"
         case .billing: return "clock.badge.checkmark"
@@ -45,6 +47,7 @@ struct RootView: View {
                 }
                 switch pane {
                 case .day: DayView()
+                case .focus: FocusView()
                 case .activities: ActivitiesView()
                 case .reports: ReportsView()
                 case .billing: BillingView()
@@ -73,7 +76,7 @@ struct RootView: View {
     }
 }
 
-/// The wordmark, the seven screens, and what the tracker is doing right now.
+/// The wordmark, the eight screens, and what the tracker is doing right now.
 private struct Sidebar: View {
     @Environment(AppModel.self) private var model
 
@@ -84,7 +87,7 @@ private struct Sidebar: View {
                 .padding(.top, 46)
                 .padding(.bottom, 22)
             VStack(spacing: 2) {
-                ForEach([Pane.day, .activities, .reports, .billing]) { item($0) }
+                ForEach([Pane.day, .focus, .activities, .reports, .billing]) { item($0) }
             }
             SectionLabel("Set up")
                 .padding(.horizontal, 10)
