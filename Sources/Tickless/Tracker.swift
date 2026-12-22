@@ -52,6 +52,13 @@ final class Tracker {
     var onUpdate: ((TrackerState, Bool) -> Void)?
 
     static let interval: TimeInterval = 2
+    private static let ownPID = ProcessInfo.processInfo.processIdentifier
+
+    /// The main window's title, which names the screen shown ("Timeline", "Reports").
+    private static func ownWindowTitle() -> String {
+        let window = NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.canBecomeMain }
+        return window?.title ?? ""
+    }
     private static let neverTracked: Set<String> = ["com.apple.loginwindow", "com.apple.ScreenSaver.Engine"]
 
     init(recorder: ActivityRecorder) {
@@ -174,6 +181,14 @@ final class Tracker {
             return
         }
         let app = FrontApp(pid: front.processIdentifier, bundleID: bundleID, name: front.localizedName ?? bundleID)
+        if app.pid == Self.ownPID {
+            // Tickless in front: read its own window directly. Through Accessibility the
+            // questions would be answered on this same main thread, walking the whole window
+            // (an open sheet has no title, so the search goes deep) and making buttons lag.
+            focus.stop()
+            handle(app, WindowInspector.Info(title: TitleCleaner.clean(Self.ownWindowTitle(), app: app.name)), at: now)
+            return
+        }
         focus.watch(pid: app.pid)
 
         guard let id = capture.begin(at: now) else {
