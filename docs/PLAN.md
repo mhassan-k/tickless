@@ -11,7 +11,7 @@ The estimates assume one developer working full time. If the work is part time, 
 1. [Summary](#1-summary)
 2. [Where Tickless is today](#2-where-tickless-is-today)
 3. [The rule for free and paid](#3-the-rule-for-free-and-paid)
-4. [Plans and proposed prices](#4-plans-and-proposed-prices)
+4. [Plans and prices](#4-plans-and-prices)
 5. [Release timeline](#5-release-timeline)
 6. [Foundations](#6-foundations)
 7. [Feature specifications](#7-feature-specifications)
@@ -31,11 +31,11 @@ Tickless today is a free, open source Mac app. Everything stays on the Mac. That
 
 The plan adds two paid plans on top of the free app.
 
-| Plan | Who it is for | What it adds | Proposed price |
+| Plan | Who it is for | What it adds | Price |
 | --- | --- | --- | --- |
 | **Free** | Anyone on one computer | The whole local app, plus CSV import, the local API and MCP server, Apple Calendar and Reminders, and AI summaries that run on the device or with your own key | $0, forever |
-| **Pro** | One person on several devices | Encrypted cloud sync, the web and mobile companion, hosted AI summaries, connected task tools | $8 a month, or $72 a year |
-| **Team** | Agencies and small teams | Everything in Pro, plus a shared workspace, team reports, timesheet approval and roles | $12 a seat a month, or $120 a seat a year |
+| **Pro** | One person on several devices | Encrypted cloud sync, the web and mobile companion, hosted AI summaries, connected task tools | Not set. Decided at launch. |
+| **Team** | Agencies and small teams | Everything in Pro, plus a shared workspace, team reports, timesheet approval and roles | Not set. Decided at launch. |
 
 The order of work follows one idea. Ship the free, local features first because they need no server and they grow the audience. Build the paid server features second, once a waitlist shows people want them.
 
@@ -107,19 +107,18 @@ Two promises go with the split. Both should appear on the website.
 
 ---
 
-## 4. Plans and proposed prices
+## 4. Plans and prices
 
-These prices are a proposal. Please confirm them before the Pro launch. The website shows them as planned prices.
+Pro and Team have no price yet (decided 22 December 2026). Each price is set when its plan is ready to launch, from what users ask for and what the service costs to run. The website says "Price at launch".
 
 | | Free | Pro | Team |
 | --- | --- | --- | --- |
-| Monthly | $0 | $8 | $12 a seat |
-| Yearly | $0 | $72 ($6 a month) | $120 a seat ($10 a month) |
+| Price | $0 | Not set | Not set, per seat |
 | Trial | None needed | 14 days, no card | 14 days, no card |
 | Devices | 1 | Unlimited | Unlimited |
 | Minimum seats | | | 2 |
 
-**How the numbers were chosen.** Automatic trackers for Mac sell at roughly $9 to $16 a month. Team timer tools sell at roughly $9 to $18 a seat. Tickless is newer and has a strong free plan, so it sits just under that range.
+**For when the price is set.** Automatic trackers for Mac sell at roughly $9 to $16 a month. Team timer tools sell at roughly $9 to $18 a seat. These are other products' prices, not a figure for Tickless.
 
 **Rules for billing.**
 
@@ -694,14 +693,15 @@ The website is built and sits in [`website/`](../website/). It has no build step
 
 | Page | Job |
 | --- | --- |
-| [`index.html`](../website/index.html) | Explain the product. Offer the free download. Show what comes next. Ask for users and contributors. |
-| [`roadmap.html`](../website/roadmap.html) | What has shipped and what is planned, by quarter. |
+| [`index.html`](../website/index.html) | Explain the product. Offer the free download. Show what is coming and on which plan. Ask for users, feedback and contributors. |
+| [`pricing.html`](../website/pricing.html) | Compare Free, Pro and Team. Full feature table. Questions and answers. Ask what people need from the paid plans. |
+| [`roadmap.html`](../website/roadmap.html) | What has shipped and what is planned, by quarter, with its plan. |
 
-**Paid plans are on hold (22 December 2026).** The site launched without a pricing page, without plan names and without a waitlist. The goal for now is users and contributions. Pro and Team come back to the site once the paid service is clearly defined. The pricing page and the waitlist script are in the git history.
+**The goal at launch (22 December 2026).** Get people to use the free app and collect what they need. The free app has no limits, so nobody has to think about payment to try it. Pro and Team stay on the site as planned, with no prices until each is ready to launch, and each page points to GitHub issues for feedback.
 
 **Rules the site follows.**
 
-- **It says what is true today.** The app is "Available now". No feature is shown as shipped before it ships.
+- **It says what is true today.** Free is "Available now". Pro and Team are "Planned" with a date. No feature is shown as shipped before it ships.
 - **It has no invented proof.** No testimonials, no user counts, no logos.
 - **It loads nothing from a third party.** System fonts, local images, no cookies, no analytics. That matches the product.
 - **It uses the app's brand.** Ink on paper, monospaced figures, and the signal colour only for what is live.
@@ -712,7 +712,7 @@ The website is built and sits in [`website/`](../website/). It has no build step
 2. Deploy the `website/` folder to Vercel or GitHub Pages.
 3. Point the README at the site.
 
-**Updating the site at each release.** Change the status of the shipped feature in two places: the "What comes next" cards on the home page and the entry on the roadmap page.
+**Updating the site at each release.** Change the status of the shipped feature in three places: the "What comes next" cards on the home page, the table on the pricing page, and the entry on the roadmap page.
 
 ---
 
@@ -732,9 +732,9 @@ These are rough monthly figures at launch. Check current prices before committin
 | Merchant of record | | About 5% of sales plus a fixed fee |
 | **Fixed total** | **About $10 to $30** | **About $65 to $85** |
 
-**Break-even.** At $6 to $8 per Pro user after fees of about 5%, the fixed costs are covered by roughly 12 to 15 Pro subscribers. Everything after that pays for time.
+**Break-even.** This depends on the Pro price, which is not set. Divide the fixed total by what one Pro user pays after fees of about 5%. Work it out again when the price is chosen.
 
-**A sober target.** 100 paying Pro users by the end of 2027 is about $600 to $800 a month. That covers costs well. It does not replace a salary. Team is where the larger numbers are: 20 teams of 5 at $10 a seat is $1,000 a month.
+**A sober target.** 100 paying Pro users by the end of 2027 would cover the costs well. It would not replace a salary. Team is where the larger numbers are.
 
 ---
 
@@ -822,7 +822,7 @@ If the gate is missed, spend April on the free product and on reaching people, t
 
 | # | Decision | My recommendation |
 | --- | --- | --- |
-| 1 | The prices in section 4 | $8 and $72 for Pro. $12 and $120 a seat for Team. |
+| 1 | The prices for Pro and Team | Open. Set each one when its plan is ready to launch. |
 | 2 | Is the free and paid rule right? | Yes. Local is free. Servers and teams are paid. |
 | 3 | The merchant of record | Check Paddle first, then Lemon Squeezy and Polar, for your country. |
 | 4 | The domain | `tickless.app` if it is free. |
@@ -830,7 +830,7 @@ If the gate is missed, spend April on the free product and on reaching people, t
 | 6 | A launch discount for the waitlist | 30% off the first year. |
 | 7 | Team workspace data readable by the server | Accept it for the first version, and say so openly. |
 | 8 | Full time or part time | This sets every date in the plan. |
-| 9 | Keep the plan file out of the public repository? | It contains prices and costs. Your choice. |
+| 9 | Keep the plan file out of the public repository? | It contains costs. Your choice. |
 
 ---
 
