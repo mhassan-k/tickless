@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/mhassan-k/tickless/main/scripts/ins
 Tickless is not notarized by Apple yet, so macOS warns about the copy you download in a browser. The Terminal install does not get that warning, because a file fetched with `curl` is not marked the same way. You are trusting [the script](scripts/install.sh), so read it first. It downloads the latest release, checks it against the published checksum, and copies the app into Applications.
 
 <p align="center">
-  <img src="docs/demo.gif" alt="A walkthrough of Tickless: the timeline and its hover card, zooming into the day, opened blocks, activities, search, reports, time entries, rules, integrations, privacy settings, the menu bar panel and dark mode">
+  <img src="docs/demo.gif" alt="A walkthrough of Tickless: the timeline and its hover card, zooming into the day, opened blocks, the focus timer, activities, search, reports, time entries, rules, integrations, privacy settings, the menu bar panel and dark mode">
 </p>
 
 <p align="center">

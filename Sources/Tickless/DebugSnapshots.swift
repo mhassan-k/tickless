@@ -132,8 +132,11 @@ enum DebugSnapshots {
                 stage.coloring = .app
                 stage.openBlocks = true
             },
-            TourStep(caption: "The same day four ways: websites, apps, windows and keywords.", seconds: 3.4, settle: 1.4) { model, stage in
+            TourStep(caption: "A focus timer if you want one. Each round shows where the time went.", seconds: 3.6, settle: 1.4) { model, stage in
                 stage.openBlocks = false
+                model.pane = .focus
+            },
+            TourStep(caption: "The same day four ways: websites, apps, windows and keywords.", seconds: 3.4, settle: 1.4) { model, stage in
                 model.pane = .activities
             },
             TourStep(caption: "Search, then drill into any app.", seconds: 3.0, settle: 1.4) { _, stage in
