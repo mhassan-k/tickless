@@ -10,6 +10,7 @@ struct BillingView: View {
     @State private var entries: [TimeEntry] = []
     @State private var selection: Set<Int64> = []
     @State private var draft: EntryDraft?
+    @State private var pendingDelete: [Int64]?
 
     private struct LoadKey: Equatable {
         let range: DateRange
@@ -95,6 +96,7 @@ struct BillingView: View {
             selection.formIntersection(Set(entries.map(\.id)))
         }
         .sheet(item: $draft) { EntryEditor(draft: $0) }
+        .confirmsDeletingEntries($pendingDelete)
     }
 
     private var table: some View {
@@ -144,7 +146,7 @@ struct BillingView: View {
                 }
                 Divider()
                 Button(ids.count == 1 ? L("Delete entry") : L("Delete \(L10n.count(ids.count, .entries))"), role: .destructive) {
-                    model.deleteEntries(Array(ids))
+                    pendingDelete = Array(ids)
                 }
             }
         } primaryAction: { ids in

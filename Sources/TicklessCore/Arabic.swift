@@ -381,6 +381,16 @@ enum Arabic {
         "Hours": "الساعات",
         "Amount": "المبلغ",
         "Delete entry": "حذف الإدخال",
+        "Delete this entry?": "هل تريد حذف هذا الإدخال؟",
+        "Delete {1}?": "هل تريد حذف {1}؟",
+        "Undo": "تراجع",
+        "Rename": "إعادة تسمية",
+        "Start 5 minutes earlier": "البدء قبل ذلك بخمس دقائق",
+        "Start 5 minutes later": "البدء بعد ذلك بخمس دقائق",
+        "End 5 minutes earlier": "الانتهاء قبل ذلك بخمس دقائق",
+        "End 5 minutes later": "الانتهاء بعد ذلك بخمس دقائق",
+        "Redo": "إعادة",
+        "This was changed since, so it can no longer be undone.": "تغيّر هذا بعد ذلك، لذا لم يعد التراجع عنه ممكنًا.",
         "{1} of {2} selected": "تم تحديد {1} من {2}",
 
         // MARK: Projects and rules

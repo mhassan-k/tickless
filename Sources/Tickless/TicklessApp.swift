@@ -47,6 +47,11 @@ struct TicklessApp: App {
         return false
     }
 
+    /// While text is being typed, undo steps through the typing. Otherwise it steps through saved changes.
+    @MainActor private static var undoManager: UndoManager {
+        (NSApp.keyWindow?.firstResponder as? NSTextView)?.undoManager ?? model.undo
+    }
+
     var body: some Scene {
         Window("Tickless", id: "main") {
             InChosenLanguage { RootView() }
@@ -58,6 +63,10 @@ struct TicklessApp: App {
         .commands {
             // There is no help book, so the Help menu offers a way to write in instead.
             CommandGroup(replacing: .help) { FeedbackMenuItems() }
+            CommandGroup(replacing: .undoRedo) {
+                Button(L("Undo")) { Self.undoManager.undo() }.keyboardShortcut("z", modifiers: .command)
+                Button(L("Redo")) { Self.undoManager.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
+            }
         }
 
         MenuBarExtra {

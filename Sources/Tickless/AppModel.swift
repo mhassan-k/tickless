@@ -13,6 +13,10 @@ final class AppModel {
     @ObservationIgnored private var tracker: Tracker!
     /// The optional focus timer, which runs on top of tracking.
     @ObservationIgnored private(set) var focus: FocusModel!
+    /// Steps back through changes to entries and filing. Kept in memory only.
+    @ObservationIgnored let undo = UndoManager()
+    /// The entry most recently added or edited in this session.
+    @ObservationIgnored private var lastTouchedEntryID: Int64?
 
     private(set) var projects: [Project] = []
     private(set) var tree = ProjectTree([])
@@ -491,16 +495,51 @@ final class AppModel {
         dataChanged(rulesChanged: true)
     }
 
-    // MARK: - Activities
+    // MARK: - Undo
 
-    func assign(_ activityIDs: [Int64], to projectID: Int64?) {
-        store.assign(activityIDs: activityIDs, to: projectID)
+    /// Makes a change to entries or filing that can be undone. `body` returns the ids of entries it created.
+    func perform(entryIDs: [Int64] = [], activityIDs: [Int64] = [], _ body: () -> [Int64]) {
+        record(store.recording(entryIDs: entryIDs, activityIDs: activityIDs, body))
         dataChanged()
     }
 
+    /// Keeps a change already made, so it can be undone.
+    func record(_ change: StoredChange) {
+        if let entry = change.entriesAfter.last { lastTouchedEntryID = entry.id }
+        guard !change.isEmpty else { return }
+        undo.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated {
+                if model.store.apply(change.reversed) {
+                    model.record(change.reversed)
+                    model.dataChanged()
+                } else {
+                    model.errorMessage = L("This was changed since, so it can no longer be undone.")
+                }
+            }
+        }
+    }
+
+    /// What "the last entry" means: the one last added or edited, else the latest that has started.
+    func lastEntry() -> TimeEntry? {
+        if let id = lastTouchedEntryID, let entry = store.entries(ids: [id]).first { return entry }
+        let now = Date().timeIntervalSince1970
+        return store.entries(from: now - 7 * 86400, to: now).last
+    }
+
+    // MARK: - Activities
+
+    func assign(_ activityIDs: [Int64], to projectID: Int64?) {
+        perform(activityIDs: activityIDs) {
+            store.assign(activityIDs: activityIDs, to: projectID)
+            return []
+        }
+    }
+
     func letRulesDecide(_ activityIDs: [Int64]) {
-        store.clearManualAssignment(activityIDs: activityIDs)
-        dataChanged()
+        perform(activityIDs: activityIDs) {
+            store.clearManualAssignment(activityIDs: activityIDs)
+            return []
+        }
     }
 
     func deleteActivities(_ ids: [Int64]) {
@@ -525,24 +564,37 @@ final class AppModel {
         let start = draft.start.timeIntervalSince1970
         let end = draft.end.timeIntervalSince1970
         guard end > start else { return }
-        if let id = draft.entryID {
-            store.updateEntry(TimeEntry(id: id, start: start, end: end, projectID: draft.projectID,
-                                        title: draft.title, notes: draft.notes, billing: draft.billing))
-        } else {
-            store.addEntry(start: start, end: end, projectID: draft.projectID, title: draft.title,
-                           notes: draft.notes, billing: draft.billing)
+        let entry = TimeEntry(id: draft.entryID ?? 0, start: start, end: end, projectID: draft.projectID,
+                              title: draft.title, notes: draft.notes, billing: draft.billing)
+        if draft.entryID == nil { add(entry) } else { update(entry) }
+    }
+
+    func add(_ entry: TimeEntry) {
+        perform {
+            [store.addEntry(start: entry.start, end: entry.end, projectID: entry.projectID, title: entry.title,
+                            notes: entry.notes, billing: entry.billing)]
         }
-        dataChanged()
+    }
+
+    func update(_ entry: TimeEntry) {
+        perform(entryIDs: [entry.id]) {
+            store.updateEntry(entry)
+            return []
+        }
     }
 
     func deleteEntries(_ ids: [Int64]) {
-        store.deleteEntries(ids: ids)
-        dataChanged()
+        perform(entryIDs: ids) {
+            store.deleteEntries(ids: ids)
+            return []
+        }
     }
 
     func setBilling(_ status: BillingStatus, entryIDs: [Int64]) {
-        store.setBilling(status, entryIDs: entryIDs)
-        dataChanged()
+        perform(entryIDs: entryIDs) {
+            store.setBilling(status, entryIDs: entryIDs)
+            return []
+        }
     }
 
     // MARK: - Exclusions
@@ -561,6 +613,8 @@ final class AppModel {
 
     func eraseRecordedData() {
         store.eraseRecordedData()
+        // Erased means gone: undo must not bring any of it back.
+        undo.removeAllActions()
         dataChanged()
     }
 }
