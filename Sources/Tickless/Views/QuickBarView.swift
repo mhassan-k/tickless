@@ -35,7 +35,7 @@ struct QuickBarView: View {
         }
         .padding(24)
         .frame(width: 660, height: 360)
-        .onAppear { typing = true }
+        .onChange(of: bar.opened) { typing = true }
     }
 
     // MARK: What Return would do

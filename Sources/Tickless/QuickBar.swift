@@ -16,6 +16,8 @@ final class QuickBar {
         }
     }
     private(set) var reading: QuickReading = .empty
+    /// Goes up each time the bar has opened, to put the cursor in the field.
+    private(set) var opened = 0
     private(set) var stage: Stage = .typing
     /// Which of the projects offered is picked, when a name fits more than one.
     var choice = 0
@@ -45,6 +47,8 @@ final class QuickBar {
         }
         // The app in front stays in front, so this does not count as time in Tickless.
         panel.makeKeyAndOrderFront(nil)
+        // A field can take the focus only once its window has the keyboard.
+        Task { opened += 1 }
     }
 
     func close() {
