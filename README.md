@@ -71,6 +71,14 @@ Dark mode has its own palette. It is not the light one inverted.
 - Titles are tidied first. A terminal spinner or an unread counter like `(3)` no longer splits one task into fifty rows.
 - On the timeline each app has its own colour. One switch colours the day by project instead.
 
+**It takes one line to add or fix time.**
+
+- Press ⌃⌘T in any app and type `Acme call 2-3pm billable` or `Standup 30m`. A preview shows what will be saved, and Return saves it.
+- Change the last entry the same way: `make it 30 minutes`, `move it to Acme`, `rename it to Kickoff`, `mark it billable`, `delete it`.
+- `start focus`, `pause tracking` and `resume tracking` work too. So do the same lines in Arabic.
+- Rules on your Mac read the line. It is not sent anywhere.
+- On the timeline, drag an entry to move it, or drag its edge to resize it. ⌘Z undoes changes to entries and filing.
+
 **It shows the same day four ways.**
 
 - **Websites**: time per site, with the pages behind each one.

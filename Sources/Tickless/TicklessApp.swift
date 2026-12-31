@@ -111,6 +111,14 @@ struct MenuBarView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(padding: 12)
             FocusPanel()
+            Button { model.quickBar.open() } label: {
+                HStack {
+                    Text(L("Quick add…"))
+                    Spacer()
+                    if model.quickShortcut != .off { Text(model.quickShortcut.label).foregroundStyle(Brand.muted) }
+                }
+            }
+            .buttonStyle(.brandSecondary)
             HStack(spacing: 8) {
                 Button(model.paused ? L("Resume tracking") : L("Pause tracking")) {
                     model.setPaused(!model.paused)

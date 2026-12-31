@@ -61,7 +61,7 @@ enum DebugSnapshots {
         func step(_ index: Int) {
             guard index < panes.count else {
                 captureBrandPieces(model: model, dir: dir)
-                NSApp.terminate(nil)
+                captureQuickBar(model: model, dir: dir)
                 return
             }
             model.pane = panes[index]
@@ -207,6 +207,25 @@ enum DebugSnapshots {
         }.padding(8).background(Color.white))
         icons.scale = 8
         write(icons.nsImage, to: "\(dir)/\(Pane.allCases.count + 2)-menubar-icons.png")
+    }
+
+    /// TICKLESS_SNAPSHOT_QUICK="Acme call 2-3pm|delete it" shows the quick bar with each line in turn. Then the app quits.
+    @MainActor
+    private static func captureQuickBar(model: AppModel, dir: String) {
+        let lines = (env["TICKLESS_SNAPSHOT_QUICK"] ?? "").split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        Task { @MainActor in
+            for (index, line) in lines.enumerated() {
+                model.quickBar.open()
+                model.quickBar.line = line
+                try? await Task.sleep(for: .seconds(0.6))
+                if let view = model.quickBar.panel?.contentView, let rep = retinaRep(for: view.bounds.size) {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(dir)/quick-\(index + 1).png"))
+                }
+                model.quickBar.close()
+            }
+            NSApp.terminate(nil)
+        }
     }
 
     private static func write(_ image: NSImage?, to path: String) {

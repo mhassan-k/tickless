@@ -63,6 +63,11 @@ final class AppModel {
     private(set) var askHideDetails = false
     /// The Ask screen's conversation. It lives here so it survives a trip to another screen.
     @ObservationIgnored private(set) var ask: AskSession!
+    @ObservationIgnored private(set) var quickBar: QuickBar!
+    private(set) var quickShortcut: QuickShortcut = .controlCommandT
+    /// True when macOS would not give Tickless the chosen shortcut.
+    private(set) var quickShortcutRefused = false
+    @ObservationIgnored private var quickKey: GlobalShortcut?
     var errorMessage: String?
     /// The screen shown in the main window.
     var pane: Pane = .day
@@ -110,6 +115,8 @@ final class AppModel {
         askHideDetails = store.setting(SummarySettings.askHideDetails) == "1"
         reloadCaches()
         ask = AskSession(model: self)
+        quickBar = QuickBar(model: self)
+        quickShortcut = QuickShortcut(rawValue: store.setting("quick.shortcut") ?? "") ?? .controlCommandT
         focus = FocusModel(store: store)
         focus.onSaved = { [weak self] in self?.revision += 1 }
 
@@ -130,6 +137,7 @@ final class AppModel {
             return
         }
         tracker.start()
+        registerQuickShortcut()
         // Coming back from System Settings is the moment the answer may have changed.
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
                                                queue: .main) { [weak self] _ in
@@ -221,6 +229,18 @@ final class AppModel {
         store.setSetting("paused", value ? "1" : "0")
         if value { trackerState = .paused }
         revision += 1
+    }
+
+    func setQuickShortcut(_ value: QuickShortcut) {
+        quickShortcut = value
+        store.setSetting("quick.shortcut", value.rawValue)
+        registerQuickShortcut()
+    }
+
+    private func registerQuickShortcut() {
+        quickKey = nil
+        quickKey = quickShortcut.register { [weak self] in self?.quickBar.toggle() }
+        quickShortcutRefused = quickShortcut != .off && quickKey == nil
     }
 
     func setIdleMinutes(_ value: Int) {
