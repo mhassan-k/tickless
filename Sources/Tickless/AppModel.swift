@@ -518,9 +518,13 @@ final class AppModel {
     // MARK: - Undo
 
     /// Makes a change to entries or filing that can be undone. `body` returns the ids of entries it created.
-    func perform(entryIDs: [Int64] = [], activityIDs: [Int64] = [], _ body: () -> [Int64]) {
-        record(store.recording(entryIDs: entryIDs, activityIDs: activityIDs, body))
+    /// False when nothing changed, because it could not be saved.
+    @discardableResult
+    func perform(entryIDs: [Int64] = [], activityIDs: [Int64] = [], _ body: () -> [Int64]) -> Bool {
+        let change = store.recording(entryIDs: entryIDs, activityIDs: activityIDs, body)
+        record(change)
         dataChanged()
+        return !change.isEmpty
     }
 
     /// Keeps a change already made, so it can be undone.
@@ -589,21 +593,24 @@ final class AppModel {
         if draft.entryID == nil { add(entry) } else { update(entry) }
     }
 
-    func add(_ entry: TimeEntry) {
+    @discardableResult
+    func add(_ entry: TimeEntry) -> Bool {
         perform {
             [store.addEntry(start: entry.start, end: entry.end, projectID: entry.projectID, title: entry.title,
                             notes: entry.notes, billing: entry.billing)]
         }
     }
 
-    func update(_ entry: TimeEntry) {
+    @discardableResult
+    func update(_ entry: TimeEntry) -> Bool {
         perform(entryIDs: [entry.id]) {
             store.updateEntry(entry)
             return []
         }
     }
 
-    func deleteEntries(_ ids: [Int64]) {
+    @discardableResult
+    func deleteEntries(_ ids: [Int64]) -> Bool {
         perform(entryIDs: ids) {
             store.deleteEntries(ids: ids)
             return []

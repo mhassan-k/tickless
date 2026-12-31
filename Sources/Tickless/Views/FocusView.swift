@@ -310,6 +310,7 @@ private struct RoundRow: View {
     let review: FocusReview
     let color: (String) -> Color
     let onDelete: () -> Void
+    @State private var asksToDelete = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -341,7 +342,11 @@ private struct RoundRow: View {
         .padding(.vertical, 10)
         .contentShape(Rectangle())
         .contextMenu {
-            Button(L("Delete this round"), role: .destructive, action: onDelete)
+            Button(L("Delete this round"), role: .destructive) { asksToDelete = true }
+        }
+        .confirmationDialog(L("Delete this round?"), isPresented: $asksToDelete) {
+            Button(L("Delete"), role: .destructive, action: onDelete)
+            Button(L("Cancel"), role: .cancel) {}
         }
     }
 

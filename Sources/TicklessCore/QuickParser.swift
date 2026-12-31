@@ -95,6 +95,9 @@ public struct QuickParser {
     private static let mark = Pattern(#"^(?:mark\s+"# + it + #"\s+(?:as\s+)?|(?:علّ?مه|علّ?مها|علّ?م"# + last + #")\s+)(.+)$"#)
     private static let delete = Pattern(#"^(?:(?:delete|remove)\s+"# + it + #"|احذفه|احذفها|احذف"# + last + ")$")
 
+    /// Any other line that starts by changing "it". It must not turn into a new entry.
+    private static let otherEdit = Pattern(#"^(?:(?:move|file|make|set|change|edit|rename|mark|delete|remove|extend|shorten|lengthen|push|shift|cut|end|add\s+\S+\s+to)\s+(?:it|(?:(?:the|my)\s+)?(?:last\s+)?(?:entry|one))|(?:انقل|اجعل|سم|علم|احذف|مدد|قصر|اخر|قدم|غير)(?:ها?|\s+(?:اخر\s+)?ادخال))(?!\p{L})"#)
+
     private func edit(_ text: String) -> QuickReading? {
         func change(_ edit: (inout TimeEntry) -> Void) -> QuickReading {
             guard let old = lastEntry else { return .noLastEntry }
@@ -115,14 +118,15 @@ public struct QuickParser {
             if let reading = retime(value) { return reading }
             guard let old = lastEntry else { return .noLastEntry }
             let command = QuickCommand.change(from: old, to: old)
-            let ids = project(in: value)?.ids ?? []
+            // The whole of it has to be a project. "Acme Internal" is not Acme.
+            let ids = Self.unique(names.filter { $0.text.folded == value.folded }.map(\.id))
             switch ids.count {
             case 0: return .noProject(value)
             case 1: return .ready(command.filed(under: ids[0]))
             default: return .whichProject(command, choices: ids)
             }
         }
-        return nil
+        return Self.otherEdit.first(text.folded) != nil ? .unknown : nil
     }
 
     /// New times for the last entry, when `value` is a time and nothing else.
@@ -143,7 +147,8 @@ public struct QuickParser {
     // MARK: A new entry
 
     private func newEntry(_ text: String) -> QuickReading {
-        let (reading, rest) = QuickTime(calendar: calendar, now: now).read(text)
+        let (said, unsaid) = Self.takingBilling(from: text)
+        let (reading, rest) = QuickTime(calendar: calendar, now: now).read(unsaid)
         let start: Double, end: Double
         switch reading {
         case .none: return .unknown
@@ -151,7 +156,9 @@ public struct QuickParser {
         case .span(let from, let to): (start, end) = (from, to)
         case .length(let seconds): (start, end) = (now.timeIntervalSince1970 - seconds, now.timeIntervalSince1970)
         }
-        let (billing, unbilled) = Self.takingBilling(from: rest)
+        // Without the time, "invoice paid 2-3pm" ends in "paid" too.
+        let (later, unbilled) = said == nil ? Self.takingBilling(from: rest) : (nil, rest)
+        let billing = said ?? later
         var title = unbilled
         let match = project(in: title)
         if let match, let cut = match.cut {
@@ -174,7 +181,7 @@ public struct QuickParser {
             return (Pattern(#"(?<![\p{L}\p{N}])"# + either + end), Pattern("^" + either + "$"), status)
         }
         return [
-            words(.notBillable, "not billable|non-billable|unbillable", anywhere: true),
+            words(.notBillable, #"(?:not|non|isn['’]?t|never)[-\s]*billable|unbillable"#, anywhere: true),
             words(.billable, "billable", anywhere: true),
             // "Paid ads" is a title, so these count only as the last word.
             words(.billed, "billed", anywhere: false),
@@ -186,9 +193,13 @@ public struct QuickParser {
         billingWords.first { $0.whole.first(text) != nil }?.status
     }
 
+    /// "Not paid" and "until paid" do not mean paid.
+    private static let negation = Pattern(#"(?:(?<![\p{L}\p{N}])(?:not|non|never|no|un|until|till|unless|if|when|yet|to\s+be|get|غير|لم|لن|ليس|ليست|حتى|ما)|n['’]t)(?:[-\s]+(?:yet|been|fully|be|get|يتم|بعد))*[-\s]*$"#)
+
     private static func takingBilling(from text: String) -> (BillingStatus?, String) {
         for (pattern, _, status) in billingWords {
             if let found = pattern.first(text) {
+                if negation.first((text as NSString).substring(to: found.range.location)) != nil { return (nil, text) }
                 return (status, QuickTime.tidy((text as NSString).replacingCharacters(in: found.range, with: " ")))
             }
         }
@@ -215,12 +226,14 @@ public struct QuickParser {
             guard let range = Self.whole(name, in: ns) else { continue }
             let before = Self.connector.first(ns.substring(to: range.location))
             if best != nil && before == nil { continue }
-            let ids = names.filter { $0.text.folded == name.folded }.map(\.id)
+            let ids = Self.unique(names.filter { $0.text.folded == name.folded }.map(\.id))
             let cut = before.map { NSRange(location: $0.range.location, length: NSMaxRange(range) - $0.range.location) }
             best = ProjectMatch(name: name, ids: ids, cut: cut)
         }
         return best
     }
+
+    private static func unique(_ ids: [Int64]) -> [Int64] { ids.reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
 
     /// Where the name stands as whole words, ignoring capitals and accents.
     private static func whole(_ name: String, in text: NSString) -> NSRange? {

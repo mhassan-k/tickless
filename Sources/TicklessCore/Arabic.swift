@@ -390,8 +390,11 @@ enum Arabic {
         "Acme call 2-3pm": "مكالمة Acme من 2 إلى 3",
         "Add time, or change the last entry: “make it 30 minutes”, “move it to Acme”, “delete it”.":
             "أضف وقتًا، أو غيّر آخر إدخال: «اجعله 30 دقيقة» أو «انقله إلى Acme» أو «احذفه».",
-        "Add a time, such as 2-3pm or 30m": "أضف وقتًا، مثل «من 2 إلى 3» أو «30 دقيقة»",
-        "The end has to be after the start, within 24 hours": "يجب أن تكون النهاية بعد البداية، خلال 24 ساعة",
+        "Not sure what this means. Try a line such as “Acme call 2-3pm” or “Standup 30m”.":
+            "المعنى غير واضح. جرّب سطرًا مثل «مكالمة Acme من 2 إلى 3» أو «اجتماع 30 دقيقة».",
+        "Tickless could not save this. Press Return to try again.": "تعذّر على Tickless حفظ هذا. اضغط Return للمحاولة مرة أخرى.",
+        "Delete this round?": "هل تريد حذف هذه الجولة؟",
+        "These times do not fit together. Check the start and the end.": "هذه الأوقات غير متوافقة. تحقق من البداية والنهاية.",
         "There is no recent entry to change": "لا يوجد إدخال حديث لتغييره",
         "No project is called “{1}”": "لا يوجد مشروع باسم «{1}»",
         "Which project?": "أي مشروع؟",

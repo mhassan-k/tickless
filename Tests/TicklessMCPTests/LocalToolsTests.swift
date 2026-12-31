@@ -70,8 +70,10 @@ private func call(_ name: String, _ arguments: String) -> AssistantToolCall {
         #expect(store.entries(from: day, to: day + 86400).isEmpty)
 
         let done = tools.commit(proposal)
-        #expect(!done.isError)
+        #expect(!done.output.isError)
         #expect(store.entries(from: day, to: day + 86400).map(\.title) == ["Design review"])
+        #expect(store.apply(done.change.reversed))
+        #expect(store.entries(from: day, to: day + 86400).isEmpty)
     }
 
     @Test func aProposedFilingSaysHowMuchAndWhere() throws {
@@ -82,8 +84,10 @@ private func call(_ name: String, _ arguments: String) -> AssistantToolCall {
         #expect(proposal.headline.hasSuffix("under Work ▸ Website"))
         #expect(proposal.detail == "1 activity in Safari. Rules will no longer move them.")
         #expect(store.activities(ids: [activity]).first?.projectID == nil)
-        _ = tools.commit(proposal)
+        let done = tools.commit(proposal)
         #expect(store.activities(ids: [activity]).first?.projectID == site)
+        #expect(store.apply(done.change.reversed))
+        #expect(store.activities(ids: [activity]).first?.projectID == nil)
     }
 
     @Test func aBadProposalComesBackAsAToolError() throws {

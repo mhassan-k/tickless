@@ -44,12 +44,14 @@ struct QuickBarView: View {
     private var preview: some View {
         if bar.stage == .saved {
             Label(L("Done"), systemImage: "checkmark").foregroundStyle(Brand.ink)
+        } else if bar.stage == .failed {
+            Text(L("Tickless could not save this. Press Return to try again.")).foregroundStyle(Brand.signal)
         } else {
             switch bar.reading {
             case .empty:
                 hint(L("Add time, or change the last entry: “make it 30 minutes”, “move it to Acme”, “delete it”."))
-            case .unknown: hint(L("Add a time, such as 2-3pm or 30m"))
-            case .badTime: hint(L("The end has to be after the start, within 24 hours"))
+            case .unknown: hint(L("Not sure what this means. Try a line such as “Acme call 2-3pm” or “Standup 30m”."))
+            case .badTime: hint(L("These times do not fit together. Check the start and the end."))
             case .noLastEntry: hint(L("There is no recent entry to change"))
             case .noProject(let name): hint(L("No project is called “\(name)”"))
             case .ready(let command): describe(command)
@@ -137,7 +139,10 @@ struct QuickBarView: View {
 
     private func projects(_ command: QuickCommand, _ choices: [Int64]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if case .add(let entry) = command { times(entry) }
+            switch command {
+            case .add(let entry), .change(let entry, _), .delete(let entry): summary(entry)
+            case .startFocus, .setPaused: EmptyView()
+            }
             Text(L("Which project?")).foregroundStyle(Brand.muted)
             ForEach(Array(choices.prefix(QuickBar.mostChoices).enumerated()), id: \.element) { index, id in
                 Button {

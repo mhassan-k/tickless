@@ -7,7 +7,7 @@ import TicklessCore
 @MainActor
 @Observable
 final class QuickBar {
-    enum Stage { case typing, confirmingDelete, saved }
+    enum Stage { case typing, confirmingDelete, saved, failed }
 
     var line = "" {
         didSet {
@@ -76,13 +76,14 @@ final class QuickBar {
     }
 
     private func run(_ command: QuickCommand) {
+        var worked = true
         switch command {
         case .add(let entry):
-            model.add(entry)
+            worked = model.add(entry)
         case .change(let old, let new):
             guard old != new else { return }
             guard isCurrent(old) else { return read() }
-            model.update(new)
+            worked = model.update(new)
         case .delete(let entry):
             guard isCurrent(entry) else { return read() }
             guard stage == .confirmingDelete else {
@@ -90,12 +91,17 @@ final class QuickBar {
                 AccessibilityNotification.Announcement(L("Delete this entry? Press Return again.")).post()
                 return
             }
-            model.deleteEntries([entry.id])
+            worked = model.deleteEntries([entry.id])
         case .startFocus:
             guard model.focus.phase != .focus else { return }
             model.focus.startFocus()
         case .setPaused(let paused):
             model.setPaused(paused)
+        }
+        guard worked else {
+            stage = .failed
+            AccessibilityNotification.Announcement(L("Tickless could not save this. Press Return to try again.")).post()
+            return
         }
         stage = .saved
         AccessibilityNotification.Announcement(L("Done")).post()
