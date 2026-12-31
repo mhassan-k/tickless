@@ -57,6 +57,20 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section(L("Quick bar")) {
+                Picker(L("Shortcut"), selection: Binding(
+                    get: { model.quickShortcut }, set: { model.setQuickShortcut($0) })) {
+                    ForEach(QuickShortcut.allCases) { Text($0.label).tag($0) }
+                }
+                if model.quickShortcutRefused {
+                    Label(L("Another app is using this shortcut. Pick a different one."), systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                }
+                Text(L("Opens one line over any app to add or change time, such as “Acme call 2-3pm”. It is read on this Mac and sent nowhere."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section(L("Permissions")) {
                 LabeledContent(L("Window titles and documents")) {
                     HStack {

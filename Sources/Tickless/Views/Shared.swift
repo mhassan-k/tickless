@@ -249,6 +249,36 @@ enum Exporter {
     }
 }
 
+// MARK: - Deleting entries
+
+extension View {
+    /// Asks before deleting the entries whose ids are set, then clears them.
+    func confirmsDeletingEntries(_ ids: Binding<[Int64]?>, onDelete: @escaping () -> Void = {}) -> some View {
+        modifier(DeleteEntriesDialog(ids: ids, onDelete: onDelete))
+    }
+}
+
+private struct DeleteEntriesDialog: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var ids: [Int64]?
+    let onDelete: () -> Void
+
+    func body(content: Content) -> some View {
+        let count = ids?.count ?? 1
+        content.confirmationDialog(
+            count == 1 ? L("Delete this entry?") : L("Delete \(L10n.count(count, .entries))?"),
+            isPresented: Binding(get: { ids != nil }, set: { if !$0 { ids = nil } }),
+            presenting: ids
+        ) { ids in
+            Button(L("Delete"), role: .destructive) {
+                model.deleteEntries(ids)
+                onDelete()
+            }
+            Button(L("Cancel"), role: .cancel) {}
+        }
+    }
+}
+
 // MARK: - Sheets
 
 struct EntryEditor: View {
@@ -257,6 +287,7 @@ struct EntryEditor: View {
     @State var draft: EntryDraft
     @State private var drafting = false
     @State private var notesFailure: String?
+    @State private var pendingDelete: [Int64]?
 
     private var valid: Bool { draft.end > draft.start }
 
@@ -316,11 +347,9 @@ struct EntryEditor: View {
             .scrollContentBackground(.hidden)
             HStack(spacing: 8) {
                 if let id = draft.entryID {
-                    Button(L("Delete"), role: .destructive) {
-                        model.deleteEntries([id])
-                        dismiss()
-                    }
-                    .buttonStyle(.brandSecondary)
+                    Button(L("Delete"), role: .destructive) { pendingDelete = [id] }
+                        .buttonStyle(.brandSecondary)
+                        .confirmsDeletingEntries($pendingDelete) { dismiss() }
                 }
                 Spacer()
                 Button(L("Cancel"), role: .cancel) { dismiss() }

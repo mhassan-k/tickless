@@ -174,12 +174,13 @@ final class AskSession {
     func add(_ rowID: Int) {
         guard let model, let index = rows.firstIndex(where: { $0.id == rowID }),
               case .proposal(var card) = rows[index].item, card.state == .pending else { return }
-        let output = LocalTools(store: model.store).commit(card.proposal)
-        if output.isError {
-            card.state = .failed(output.text)
+        let done = LocalTools(store: model.store).commit(card.proposal)
+        if done.output.isError {
+            card.state = .failed(done.output.text)
         } else {
             card.state = .added
             outcomes.append("The user pressed Add, so this was done: \(card.proposal.headline).")
+            model.record(done.change)
             model.dataChanged()
         }
         rows[index].item = .proposal(card)

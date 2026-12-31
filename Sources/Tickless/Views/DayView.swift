@@ -24,6 +24,10 @@ struct DayView: View {
     @State private var blocks: [Block] = []
     @State private var report = Report()
     @State private var draft: EntryDraft?
+    /// The entry being renamed in the list, and its title so far.
+    @State private var renaming: TimeEntry?
+    @FocusState private var renameFocused: Bool
+    @State private var pendingDelete: [Int64]?
     /// Time set aside on this day with Ignore, so it can be restored.
     @State private var ignored: (ids: [Int64], seconds: Double) = ([], 0)
     /// The stretch the timeline is zoomed to, or nil to fit the day.
@@ -108,7 +112,7 @@ struct DayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
-                    TimelineStrip(lo: shownWindow.lo, hi: shownWindow.hi, dayStart: from,
+                    TimelineStrip(lo: shownWindow.lo, hi: shownWindow.hi, dayStart: from, dayEnd: to,
                                   activities: activities, entries: entries, focus: focusRounds,
                                   showNow: isToday,
                                   zoomed: isZoomed,
@@ -139,6 +143,7 @@ struct DayView: View {
         .onAppear { stageZoom(DemoStage.shared.zoomHours) }
         .onChange(of: DemoStage.shared.zoomHours) { _, hours in stageZoom(hours) }
         .sheet(item: $draft) { EntryEditor(draft: $0) }
+        .confirmsDeletingEntries($pendingDelete)
     }
 
     private func load() {
@@ -371,40 +376,86 @@ struct DayView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(entries) { entry in
-                        Button { draft = EntryDraft(entry) } label: {
-                            HStack(spacing: 14) {
-                                Text(Clock.range(entry.start, entry.end))
-                                    .font(Brand.mono(12))
-                                    .foregroundStyle(Brand.muted)
-                                    .frame(width: 132, alignment: .leading)
-                                ProjectDot(color: model.color(for: entry.projectID))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(entry.title.isEmpty ? L("Untitled") : entry.title)
-                                        .fontWeight(.medium)
-                                        .foregroundStyle(entry.title.isEmpty ? Brand.muted : Brand.ink)
-                                        .lineLimit(1)
-                                    Text(model.tree.shownPath(entry.projectID))
-                                        .font(.callout)
-                                        .foregroundStyle(Brand.muted)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 12)
-                                StatusBadge(status: entry.billing)
-                                Text(L10n.duration(entry.duration))
-                                    .font(Brand.mono(13, .medium))
-                                    .frame(width: 76, alignment: .trailing)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 11)
-                            .contentShape(Rectangle())
+                        if renaming?.id == entry.id {
+                            entryRow(entry)
+                        } else {
+                            Button { draft = EntryDraft(entry) } label: { entryRow(entry) }
+                                .buttonStyle(.plain)
+                                .contextMenu { entryMenu(entry) }
                         }
-                        .buttonStyle(.plain)
                         if entry.id != entries.last?.id { Hairline() }
                     }
                 }
                 .card()
             }
         }
+    }
+
+    private func entryRow(_ entry: TimeEntry) -> some View {
+        HStack(spacing: 14) {
+            Text(Clock.range(entry.start, entry.end))
+                .font(Brand.mono(12))
+                .foregroundStyle(Brand.muted)
+                .frame(width: 132, alignment: .leading)
+            ProjectDot(color: model.color(for: entry.projectID))
+            VStack(alignment: .leading, spacing: 2) {
+                if renaming?.id == entry.id {
+                    TextField(L("Title"), text: Binding(get: { renaming?.title ?? "" }, set: { renaming?.title = $0 }))
+                        .textFieldStyle(.plain)
+                        .fontWeight(.medium)
+                        .focused($renameFocused)
+                        .onAppear { renameFocused = true }
+                        .onSubmit { finishRenaming(entry) }
+                        .onExitCommand { renaming = nil }
+                        .onChange(of: renameFocused) { _, focused in if !focused { finishRenaming(entry) } }
+                } else {
+                    Text(entry.title.isEmpty ? L("Untitled") : entry.title)
+                        .fontWeight(.medium)
+                        .foregroundStyle(entry.title.isEmpty ? Brand.muted : Brand.ink)
+                        .lineLimit(1)
+                }
+                Text(model.tree.shownPath(entry.projectID))
+                    .font(.callout)
+                    .foregroundStyle(Brand.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 12)
+            StatusBadge(status: entry.billing)
+            Text(L10n.duration(entry.duration))
+                .font(Brand.mono(13, .medium))
+                .frame(width: 76, alignment: .trailing)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
+    }
+
+    private func finishRenaming(_ entry: TimeEntry) {
+        guard let title = renaming?.title.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        renaming = nil
+        guard title != entry.title else { return }
+        var renamed = entry
+        renamed.title = title
+        model.update(renamed)
+    }
+
+    @ViewBuilder
+    private func entryMenu(_ entry: TimeEntry) -> some View {
+        Button(L("Rename")) { renaming = entry }
+        Menu(L("File under")) {
+            AssignMenu { projectID in
+                var filed = entry
+                filed.projectID = projectID
+                model.update(filed)
+            }
+        }
+        Menu(L("Set status")) {
+            ForEach(BillingStatus.allCases) { status in
+                Button(L10n.text(status.label)) { model.setBilling(status, entryIDs: [entry.id]) }
+            }
+        }
+        Divider()
+        Button(L("Delete entry"), role: .destructive) { pendingDelete = [entry.id] }
     }
 }
 
@@ -593,6 +644,7 @@ struct TimelineStrip: View {
     let hi: Double
     /// Midnight at the start of the day shown, so time labels fall on round times.
     let dayStart: Double
+    let dayEnd: Double
     let activities: [Activity]
     let entries: [TimeEntry]
     let focus: [FocusSession]
@@ -608,6 +660,8 @@ struct TimelineStrip: View {
     let onPan: (Double) -> Void
 
     @State private var drag: ClosedRange<Double>?
+    /// The entry being moved or resized, as it would be saved now.
+    @State private var moving: TimeEntry?
     @State private var hover: Double?
     @State private var wheel = WheelMonitor()
     @State private var pinch: CGFloat = 1
@@ -644,11 +698,20 @@ struct TimelineStrip: View {
                     Canvas { context, size in
                         draw(&context, size: size, scale: scale)
                     }
-                    ForEach(entries) { entry in
+                    ForEach(entries) { saved in
+                        let entry = moving.flatMap { $0.id == saved.id ? $0 : nil } ?? saved
                         let start = max(entry.start, lo), end = min(entry.end, hi)
                         if end > start {
+                            let width = max(8, CGFloat(end - start) * scale)
                             entryChip(entry)
-                                .frame(width: max(8, CGFloat(end - start) * scale), height: entryHeight)
+                                .highPriorityGesture(dragging(saved, .whole, scale: scale))
+                                .overlay(alignment: .leading) {
+                                    if width >= 24, saved.start >= lo { edge(saved, .start, scale: scale) }
+                                }
+                                .overlay(alignment: .trailing) {
+                                    if width >= 24, saved.end <= hi { edge(saved, .end, scale: scale) }
+                                }
+                                .frame(width: width, height: entryHeight)
                                 .offset(x: CGFloat(start - lo) * scale, y: entryTop)
                         }
                     }
@@ -717,6 +780,8 @@ struct TimelineStrip: View {
             // The strip is a clock drawn flat: it runs left to right in every language.
             .environment(\.layoutDirection, .leftToRight)
             .onAppear { wheel.start() }
+            // The saved entry has arrived, so the dragged copy can go.
+            .onChange(of: entries) { moving = nil }
             .onDisappear { wheel.stop() }
             .zIndex(1)
 
@@ -726,6 +791,31 @@ struct TimelineStrip: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// The pointer is followed across the window, because the entry itself moves under it.
+    private func dragging(_ entry: TimeEntry, _ part: EntryDrag.Part, scale: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .onChanged { moving = moved(entry, part, by: Double($0.translation.width / scale)) }
+            .onEnded { value in
+                let result = moved(entry, part, by: Double(value.translation.width / scale))
+                if result == entry { moving = nil } else { model.update(result) }
+            }
+    }
+
+    private func moved(_ entry: TimeEntry, _ part: EntryDrag.Part, by seconds: Double) -> TimeEntry {
+        EntryDrag.dragged(entry, part, by: seconds, in: dayStart...dayEnd)
+    }
+
+    private func edge(_ entry: TimeEntry, _ part: EntryDrag.Part, scale: CGFloat) -> some View {
+        Color.clear
+            .frame(width: 6)
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                if case .active = phase { NSCursor.resizeLeftRight.set() } else { NSCursor.arrow.set() }
+            }
+            .highPriorityGesture(dragging(entry, part, scale: scale))
+            .accessibilityHidden(true)
     }
 
     private func entryChip(_ entry: TimeEntry) -> some View {
@@ -749,6 +839,10 @@ struct TimelineStrip: View {
         }
         .buttonStyle(.plain)
         .help(L10n.reading("\(name) · " + Clock.range(entry.start, entry.end, spaced: true)))
+        .accessibilityAction(named: Text(L("Start 5 minutes earlier"))) { model.update(moved(entry, .start, by: -300)) }
+        .accessibilityAction(named: Text(L("Start 5 minutes later"))) { model.update(moved(entry, .start, by: 300)) }
+        .accessibilityAction(named: Text(L("End 5 minutes earlier"))) { model.update(moved(entry, .end, by: -300)) }
+        .accessibilityAction(named: Text(L("End 5 minutes later"))) { model.update(moved(entry, .end, by: 300)) }
     }
 
     private func draw(_ context: inout GraphicsContext, size: CGSize, scale: CGFloat) {

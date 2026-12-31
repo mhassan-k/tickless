@@ -13,6 +13,10 @@ final class AppModel {
     @ObservationIgnored private var tracker: Tracker!
     /// The optional focus timer, which runs on top of tracking.
     @ObservationIgnored private(set) var focus: FocusModel!
+    /// Steps back through changes to entries and filing. Kept in memory only.
+    @ObservationIgnored let undo = UndoManager()
+    /// The entry most recently added or edited in this session.
+    @ObservationIgnored private var lastTouchedEntryID: Int64?
 
     private(set) var projects: [Project] = []
     private(set) var tree = ProjectTree([])
@@ -59,6 +63,11 @@ final class AppModel {
     private(set) var askHideDetails = false
     /// The Ask screen's conversation. It lives here so it survives a trip to another screen.
     @ObservationIgnored private(set) var ask: AskSession!
+    @ObservationIgnored private(set) var quickBar: QuickBar!
+    private(set) var quickShortcut: QuickShortcut = .controlCommandT
+    /// True when macOS would not give Tickless the chosen shortcut.
+    private(set) var quickShortcutRefused = false
+    @ObservationIgnored private var quickKey: GlobalShortcut?
     var errorMessage: String?
     /// The screen shown in the main window.
     var pane: Pane = .day
@@ -106,6 +115,8 @@ final class AppModel {
         askHideDetails = store.setting(SummarySettings.askHideDetails) == "1"
         reloadCaches()
         ask = AskSession(model: self)
+        quickBar = QuickBar(model: self)
+        quickShortcut = QuickShortcut(rawValue: store.setting("quick.shortcut") ?? "") ?? .controlCommandT
         focus = FocusModel(store: store)
         focus.onSaved = { [weak self] in self?.revision += 1 }
 
@@ -126,6 +137,7 @@ final class AppModel {
             return
         }
         tracker.start()
+        registerQuickShortcut()
         // Coming back from System Settings is the moment the answer may have changed.
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
                                                queue: .main) { [weak self] _ in
@@ -217,6 +229,18 @@ final class AppModel {
         store.setSetting("paused", value ? "1" : "0")
         if value { trackerState = .paused }
         revision += 1
+    }
+
+    func setQuickShortcut(_ value: QuickShortcut) {
+        quickShortcut = value
+        store.setSetting("quick.shortcut", value.rawValue)
+        registerQuickShortcut()
+    }
+
+    private func registerQuickShortcut() {
+        quickKey = nil
+        quickKey = quickShortcut.register { [weak self] in self?.quickBar.toggle() }
+        quickShortcutRefused = quickShortcut != .off && quickKey == nil
     }
 
     func setIdleMinutes(_ value: Int) {
@@ -491,16 +515,55 @@ final class AppModel {
         dataChanged(rulesChanged: true)
     }
 
+    // MARK: - Undo
+
+    /// Makes a change to entries or filing that can be undone. `body` returns the ids of entries it created.
+    /// False when nothing changed, because it could not be saved.
+    @discardableResult
+    func perform(entryIDs: [Int64] = [], activityIDs: [Int64] = [], _ body: () -> [Int64]) -> Bool {
+        let change = store.recording(entryIDs: entryIDs, activityIDs: activityIDs, body)
+        record(change)
+        dataChanged()
+        return !change.isEmpty
+    }
+
+    /// Keeps a change already made, so it can be undone.
+    func record(_ change: StoredChange) {
+        if let entry = change.entriesAfter.last { lastTouchedEntryID = entry.id }
+        guard !change.isEmpty else { return }
+        undo.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated {
+                if model.store.apply(change.reversed) {
+                    model.record(change.reversed)
+                    model.dataChanged()
+                } else {
+                    model.errorMessage = L("This was changed since, so it can no longer be undone.")
+                }
+            }
+        }
+    }
+
+    /// What "the last entry" means: the one last added or edited, else the latest that has started.
+    func lastEntry() -> TimeEntry? {
+        if let id = lastTouchedEntryID, let entry = store.entries(ids: [id]).first { return entry }
+        let now = Date().timeIntervalSince1970
+        return store.entries(from: now - 7 * 86400, to: now).last
+    }
+
     // MARK: - Activities
 
     func assign(_ activityIDs: [Int64], to projectID: Int64?) {
-        store.assign(activityIDs: activityIDs, to: projectID)
-        dataChanged()
+        perform(activityIDs: activityIDs) {
+            store.assign(activityIDs: activityIDs, to: projectID)
+            return []
+        }
     }
 
     func letRulesDecide(_ activityIDs: [Int64]) {
-        store.clearManualAssignment(activityIDs: activityIDs)
-        dataChanged()
+        perform(activityIDs: activityIDs) {
+            store.clearManualAssignment(activityIDs: activityIDs)
+            return []
+        }
     }
 
     func deleteActivities(_ ids: [Int64]) {
@@ -525,24 +588,40 @@ final class AppModel {
         let start = draft.start.timeIntervalSince1970
         let end = draft.end.timeIntervalSince1970
         guard end > start else { return }
-        if let id = draft.entryID {
-            store.updateEntry(TimeEntry(id: id, start: start, end: end, projectID: draft.projectID,
-                                        title: draft.title, notes: draft.notes, billing: draft.billing))
-        } else {
-            store.addEntry(start: start, end: end, projectID: draft.projectID, title: draft.title,
-                           notes: draft.notes, billing: draft.billing)
-        }
-        dataChanged()
+        let entry = TimeEntry(id: draft.entryID ?? 0, start: start, end: end, projectID: draft.projectID,
+                              title: draft.title, notes: draft.notes, billing: draft.billing)
+        if draft.entryID == nil { add(entry) } else { update(entry) }
     }
 
-    func deleteEntries(_ ids: [Int64]) {
-        store.deleteEntries(ids: ids)
-        dataChanged()
+    @discardableResult
+    func add(_ entry: TimeEntry) -> Bool {
+        perform {
+            [store.addEntry(start: entry.start, end: entry.end, projectID: entry.projectID, title: entry.title,
+                            notes: entry.notes, billing: entry.billing)]
+        }
+    }
+
+    @discardableResult
+    func update(_ entry: TimeEntry) -> Bool {
+        perform(entryIDs: [entry.id]) {
+            store.updateEntry(entry)
+            return []
+        }
+    }
+
+    @discardableResult
+    func deleteEntries(_ ids: [Int64]) -> Bool {
+        perform(entryIDs: ids) {
+            store.deleteEntries(ids: ids)
+            return []
+        }
     }
 
     func setBilling(_ status: BillingStatus, entryIDs: [Int64]) {
-        store.setBilling(status, entryIDs: entryIDs)
-        dataChanged()
+        perform(entryIDs: entryIDs) {
+            store.setBilling(status, entryIDs: entryIDs)
+            return []
+        }
     }
 
     // MARK: - Exclusions
@@ -561,6 +640,8 @@ final class AppModel {
 
     func eraseRecordedData() {
         store.eraseRecordedData()
+        // Erased means gone: undo must not bring any of it back.
+        undo.removeAllActions()
         dataChanged()
     }
 }

@@ -1,6 +1,12 @@
 import Foundation
 import TicklessCore
 
+/// What saving a proposal gave back, and the change it made, so it can be undone.
+public struct CommitResult {
+    public let output: AssistantToolOutput
+    public let change: StoredChange
+}
+
 /// A change a tool would make, described for a card the user can Add or Discard.
 public struct WriteProposal: Equatable {
     public struct Field: Equatable {
@@ -115,8 +121,20 @@ public final class LocalTools {
     }
 
     /// Makes the change a proposal described. Only the user's Add calls this.
-    public func commit(_ proposal: WriteProposal) -> AssistantToolOutput {
-        attempt(proposal.call) { try server.run(proposal.call.name, proposal.call.argumentObject, store: store) }
+    public func commit(_ proposal: WriteProposal) -> CommitResult {
+        let call = proposal.call
+        let filed = (call.argumentObject["activity_ids"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.int64Value }
+        var output: AssistantToolOutput?
+        let change = store.recording(entryIDs: [], activityIDs: filed) {
+            var created: [Int64] = []
+            output = attempt(call) {
+                let result = try server.run(call.name, call.argumentObject, store: store)
+                if let id = ((result["entry"] as? [String: Any])?["id"] as? NSNumber)?.int64Value { created = [id] }
+                return result
+            }
+            return created
+        }
+        return CommitResult(output: output!, change: change)
     }
 
     private func attempt(_ call: AssistantToolCall, _ body: () throws -> [String: Any]) -> AssistantToolOutput {
